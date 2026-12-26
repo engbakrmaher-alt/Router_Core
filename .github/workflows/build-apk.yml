@@ -38,6 +38,9 @@ jobs:
       - name: Analyze (does not stop the build)
         run: flutter analyze --no-fatal-infos --no-fatal-warnings || true
 
+      - name: Run tests
+        run: flutter test
+
       - run: flutter build apk --release
 
       - uses: actions/upload-artifact@v4
