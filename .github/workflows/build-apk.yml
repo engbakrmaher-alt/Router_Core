@@ -33,10 +33,13 @@ jobs:
         run: |
           M=android/app/src/main/AndroidManifest.xml
           sed -i '0,/<application/s//<uses-permission android:name="android.permission.INTERNET"\/>\n    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"\/>\n    <application android:usesCleartextTraffic="true"/' "$M"
-          sed -i 's/android:label="router_control"/android:label="راوتري"/' "$M"
+          sed -i 's/android:label="router_control"/android:label="Router Core"/' "$M"
           cat "$M"
 
       - run: flutter pub get
+
+      - name: Generate app icon
+        run: dart run flutter_launcher_icons
 
       - name: Analyze (does not stop the build)
         run: flutter analyze --no-fatal-infos --no-fatal-warnings || true
@@ -48,7 +51,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: rawteri-apk
+          name: router-core-apk
           path: build/app/outputs/flutter-apk/app-release.apk
 
       # Publish the APK as a GitHub Release so it can be downloaded straight from a phone
@@ -57,8 +60,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp build/app/outputs/flutter-apk/app-release.apk Rawteri.apk
-          gh release create "v0.1.${{ github.run_number }}" Rawteri.apk \
-            --title "راوتري 0.1 (بناء ${{ github.run_number }})" \
-            --notes "نزّل Rawteri.apk وسطّبه على موبايلك." \
+          cp build/app/outputs/flutter-apk/app-release.apk RouterCore.apk
+          gh release create "v0.2.${{ github.run_number }}" RouterCore.apk \
+            --title "Router Core 0.2 (build ${{ github.run_number }})" \
+            --notes "نزّل RouterCore.apk وسطّبه على موبايلك." \
             --latest

@@ -31,6 +31,22 @@ class ZltAdapter implements RouterAdapter {
   ZltAdapter({this.host = '192.168.0.1', http.Client? client})
       : _client = client ?? http.Client();
 
+  /// Last router replies, for the in-app diagnostic screen.
+  /// Only these harmless fields are kept: no passwords, tokens or session ids.
+  static final List<String> diagnostics = [];
+  static const _safeFields = {
+    'success', 'message', 'buffer', 'netx_login_time', 'login_times',
+    'login_fail', 'login_fail2', 'login_time', 'user_level',
+  };
+
+  static void _log(int cmd, String method, Object detail) {
+    final t = DateTime.now();
+    final stamp = '${t.hour.toString().padLeft(2, '0')}:'
+        '${t.minute.toString().padLeft(2, '0')}:${t.second.toString().padLeft(2, '0')}';
+    diagnostics.add('$stamp  cmd=$cmd $method  $detail');
+    if (diagnostics.length > 40) diagnostics.removeAt(0);
+  }
+
   @override
   String get modelName => 'ZLT S50';
 
@@ -57,9 +73,11 @@ class ZltAdapter implements RouterAdapter {
           )
           .timeout(const Duration(seconds: 10));
     } on TimeoutException {
+      _log(payload['cmd'] as int? ?? -1, '${payload['method']}', 'timeout');
       throw RouterException(RouterErrorKind.unreachable,
           'الراوتر مش بيرد. اتأكد إنك متوصل بشبكته.');
-    } on SocketException {
+    } on SocketException catch (e) {
+      _log(payload['cmd'] as int? ?? -1, '${payload['method']}', 'socket: ${e.message}');
       throw RouterException(RouterErrorKind.unreachable,
           'مش قادر أوصل للراوتر على $host. اتأكد إنك متوصل بالواي فاي بتاعه.');
     } on http.ClientException {
@@ -67,11 +85,21 @@ class ZltAdapter implements RouterAdapter {
           'مش قادر أوصل للراوتر على $host.');
     }
 
+    final cmd = payload['cmd'] as int? ?? -1;
+    final method = '${payload['method']}';
     final Object? decoded;
     try {
       decoded = jsonDecode(utf8.decode(resp.bodyBytes));
     } on FormatException {
+      _log(cmd, method, 'HTTP ${resp.statusCode}, non-JSON reply');
       throw RouterException(RouterErrorKind.failed, 'الراوتر رد برد غير مفهوم.');
+    }
+    if (decoded is Map) {
+      final safe = {
+        for (final e in decoded.entries)
+          if (_safeFields.contains(e.key)) e.key: e.value,
+      };
+      _log(cmd, method, jsonEncode(safe));
     }
     if (decoded is! Map<String, dynamic>) {
       throw RouterException(RouterErrorKind.failed, 'الراوتر رد برد غير مفهوم.');
@@ -101,13 +129,18 @@ class ZltAdapter implements RouterAdapter {
     if (token.isEmpty) {
       throw RouterException(RouterErrorKind.failed, 'الراوتر مابعتش رمز الدخول.');
     }
-    // "buffer" behaves like the count of recent failed logins. At 3+ the router
-    // is locked and every extra try makes the lock longer, so don't try.
+    // Seen on the device: "buffer" = failed logins since the last success,
+    // "netx_login_time" = seconds since the last failure. After 3 failures the
+    // router locks login for ~180 s; trying inside that window extends it.
     final failed = _int(pre['buffer']);
-    if (failed >= 3) {
+    final sinceFail = _int(pre['netx_login_time']);
+    const lockSeconds = 200; // 180 s plus a safety margin
+    if (failed >= 3 && sinceFail < lockSeconds) {
+      final wait = lockSeconds - sinceFail;
       throw RouterException(
         RouterErrorKind.locked,
-        'الراوتر قافل الدخول مؤقتاً بعد $failed محاولات غلط. استنى وجرب تاني.',
+        'الراوتر قافل الدخول مؤقتاً بعد $failed محاولات غلط. استنى ${_minutes(wait)} وجرب تاني.',
+        waitSeconds: wait,
         attempts: failed,
       );
     }

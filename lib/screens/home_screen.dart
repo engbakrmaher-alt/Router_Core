@@ -3,9 +3,10 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
-import '../main.dart';
 import '../router/router_adapter.dart';
 import '../storage.dart';
+import '../ui.dart';
+import 'diagnostics_screen.dart';
 import 'login_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -244,144 +245,197 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     return DefaultTabController(
       length: 2,
       child: Scaffold(
+        extendBodyBehindAppBar: true,
         appBar: AppBar(
-          title: const Text('راوتري', style: TextStyle(fontWeight: FontWeight.bold)),
+          titleSpacing: 16,
+          title: const Row(mainAxisSize: MainAxisSize.min, children: [
+            RouterCoreLogo(size: 34),
+            SizedBox(width: 8),
+            GoldText('Router Core', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+          ]),
           actions: [
             IconButton(
               tooltip: 'تحديث',
-              icon: const Icon(Icons.refresh),
+              icon: const Icon(Icons.refresh_rounded, color: AppColors.gold),
               onPressed: () => _refresh(),
             ),
-            IconButton(
-              tooltip: 'خروج',
-              icon: const Icon(Icons.logout),
-              onPressed: _logout,
+            PopupMenuButton<String>(
+              icon: const Icon(Icons.more_vert_rounded, color: AppColors.text),
+              color: AppColors.cardHi,
+              onSelected: (v) {
+                if (v == 'diag') {
+                  Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DiagnosticsScreen()));
+                } else if (v == 'logout') {
+                  _logout();
+                }
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: 'diag', child: Text('سجل التشخيص')),
+                PopupMenuItem(value: 'logout', child: Text('خروج')),
+              ],
             ),
           ],
-          bottom: TabBar(
-            indicatorColor: AppColors.accent,
-            labelColor: AppColors.accent,
-            tabs: [
-              Tab(text: 'المتصلة (${online.length})'),
-              Tab(text: 'المحظورة (${blockedMacs.length})'),
-            ],
+        ),
+        body: LuxBackground(
+          child: SafeArea(
+            bottom: false,
+            child: _loading
+                ? const Center(child: CircularProgressIndicator(color: AppColors.gold))
+                : Column(children: [
+                    _statusCard(online.length, blockedMacs.length, newCount),
+                    if (_error != null) _errorBanner(_error!),
+                    _tabs(online.length, blockedMacs.length),
+                    Expanded(
+                      child: TabBarView(children: [
+                        RefreshIndicator(
+                          color: AppColors.gold,
+                          backgroundColor: AppColors.cardHi,
+                          onRefresh: () => _refresh(),
+                          child: online.isEmpty
+                              ? _empty(Icons.wifi_off_rounded, 'مفيش أجهزة متصلة دلوقتي')
+                              : ListView(
+                                  padding: const EdgeInsets.only(top: 6, bottom: 28),
+                                  children: [for (final d in online) _deviceCard(d)],
+                                ),
+                        ),
+                        RefreshIndicator(
+                          color: AppColors.gold,
+                          backgroundColor: AppColors.cardHi,
+                          onRefresh: () => _refresh(),
+                          child: blockedMacs.isEmpty
+                              ? _empty(Icons.verified_user_outlined, 'مفيش أجهزة محظورة')
+                              : ListView(
+                                  padding: const EdgeInsets.only(top: 6, bottom: 28),
+                                  children: [for (final m in blockedMacs) _blockedCard(m)],
+                                ),
+                        ),
+                      ]),
+                    ),
+                  ]),
           ),
         ),
-        body: _loading
-            ? const Center(child: CircularProgressIndicator())
-            : Column(
-                children: [
-                  _statusCard(online.length, newCount),
-                  if (_error != null) _errorBanner(_error!),
-                  Expanded(
-                    child: TabBarView(children: [
-                      RefreshIndicator(
-                        onRefresh: () => _refresh(),
-                        child: online.isEmpty
-                            ? _empty('مفيش أجهزة متصلة دلوقتي')
-                            : ListView(
-                                padding: const EdgeInsets.only(bottom: 24),
-                                children: [for (final d in online) _deviceCard(d)],
-                              ),
-                      ),
-                      RefreshIndicator(
-                        onRefresh: () => _refresh(),
-                        child: blockedMacs.isEmpty
-                            ? _empty('مفيش أجهزة محظورة')
-                            : ListView(
-                                padding: const EdgeInsets.only(bottom: 24),
-                                children: [for (final m in blockedMacs) _blockedCard(m)],
-                              ),
-                      ),
-                    ]),
-                  ),
-                ],
-              ),
       ),
     );
   }
 
-  Widget _empty(String text) => ListView(children: [
-        const SizedBox(height: 80),
-        Center(child: Text(text, style: const TextStyle(color: AppColors.muted))),
+  Widget _tabs(int online, int blocked) => Container(
+        margin: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+        padding: const EdgeInsets.all(5),
+        decoration: BoxDecoration(
+          color: AppColors.card,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: AppColors.gold.withValues(alpha: 0.14)),
+        ),
+        child: TabBar(
+          indicatorSize: TabBarIndicatorSize.tab,
+          indicator: BoxDecoration(
+            gradient: AppColors.goldGradient,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          tabs: [
+            Tab(height: 42, text: 'المتصلة  $online'),
+            Tab(height: 42, text: 'المحظورة  $blocked'),
+          ],
+        ),
+      );
+
+  Widget _empty(IconData icon, String text) => ListView(children: [
+        const SizedBox(height: 70),
+        Icon(icon, size: 54, color: AppColors.gold.withValues(alpha: 0.5)),
+        const SizedBox(height: 12),
+        Center(child: Text(text, style: const TextStyle(color: AppColors.muted, fontSize: 15))),
       ]);
 
-  Widget _statusCard(int count, int newCount) {
+  Widget _statusCard(int count, int blocked, int newCount) {
     final s = _status;
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 12, 16, 6),
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(colors: [Color(0xFF2E6B60), Color(0xFF3E8A7B)]),
-        borderRadius: BorderRadius.circular(24),
+    final ok = s?.simReady ?? false;
+    return GlassCard(
+      margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+      padding: const EdgeInsets.all(20),
+      borderColor: AppColors.gold.withValues(alpha: 0.35),
+      gradient: const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [Color(0xFF1E2840), Color(0xFF121A2C)],
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Icon(Icons.circle, size: 12, color: (s?.simReady ?? false) ? Colors.lightGreenAccent : AppColors.warning),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              s == null ? 'جاري التحميل...' : 'النت شغال • ${s.networkType}',
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          Container(
+            width: 10,
+            height: 10,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: ok ? AppColors.success : AppColors.warning,
+              boxShadow: [BoxShadow(color: (ok ? AppColors.success : AppColors.warning).withValues(alpha: 0.6), blurRadius: 10)],
             ),
           ),
-          _signalBars(s?.signalLevel ?? 0),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              s == null ? 'جاري التحميل...' : (ok ? 'النت شغال' : 'مفيش شريحة / شبكة'),
+              style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+            ),
+          ),
+          SignalBars(s?.signalLevel ?? 0),
         ]),
-        const SizedBox(height: 6),
-        Text('${s?.operatorName ?? ''} • ${_r.modelName}', style: const TextStyle(color: Colors.white70)),
-        const SizedBox(height: 12),
+        const SizedBox(height: 4),
+        Padding(
+          padding: const EdgeInsetsDirectional.only(start: 20),
+          child: Text(
+            [if (s != null && s.networkType.isNotEmpty) s.networkType, if (s != null && s.operatorName.isNotEmpty) s.operatorName, _r.modelName]
+                .join('  •  '),
+            style: const TextStyle(color: AppColors.muted, fontSize: 13),
+          ),
+        ),
+        const SizedBox(height: 16),
         Row(children: [
-          const Icon(Icons.devices_other, size: 20),
-          const SizedBox(width: 6),
-          Text('$count أجهزة متصلة'),
-          if (newCount > 0) ...[
-            const SizedBox(width: 10),
-            _badge('$newCount جديد', AppColors.warning),
-          ],
+          _stat('$count', 'متصل', AppColors.gold),
+          _divider(),
+          _stat('$blocked', 'محظور', AppColors.danger),
+          _divider(),
+          _stat('$newCount', 'جديد', newCount > 0 ? AppColors.warning : AppColors.muted),
         ]),
       ]),
     );
   }
 
-  Widget _signalBars(int level) => Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          for (var i = 1; i <= 5; i++)
-            Container(
-              width: 5,
-              height: 4.0 + i * 3,
-              margin: const EdgeInsets.only(left: 2),
-              decoration: BoxDecoration(
-                color: i <= level ? Colors.white : Colors.white24,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-        ],
+  Widget _stat(String value, String label, Color color) => Expanded(
+        child: Column(children: [
+          Text(value, style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: color)),
+          Text(label, style: const TextStyle(color: AppColors.muted, fontSize: 12.5)),
+        ]),
       );
 
-  Widget _errorBanner(String msg) => Container(
-        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: AppColors.danger.withValues(alpha: 0.15),
-          borderRadius: BorderRadius.circular(16),
-        ),
+  Widget _divider() => Container(width: 1, height: 34, color: AppColors.gold.withValues(alpha: 0.15));
+
+  Widget _errorBanner(String msg) => GlassCard(
+        margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+        padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+        borderColor: AppColors.danger.withValues(alpha: 0.45),
         child: Row(children: [
           const Icon(Icons.warning_amber_rounded, color: AppColors.danger),
-          const SizedBox(width: 8),
-          Expanded(child: Text(msg)),
+          const SizedBox(width: 10),
+          Expanded(child: Text(msg, style: const TextStyle(fontSize: 13.5, height: 1.4))),
           TextButton(onPressed: () => _refresh(), child: const Text('حاول تاني')),
         ]),
       );
 
-  Widget _badge(String text, Color color) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.2),
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Text(text, style: TextStyle(color: color, fontSize: 12)),
-      );
+  Widget _deviceIcon(String mac, String iface, bool blocked) {
+    final color = blocked ? AppColors.danger : AppColors.gold;
+    return Container(
+      width: 50,
+      height: 50,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        color: color.withValues(alpha: 0.10),
+        border: Border.all(color: color.withValues(alpha: 0.35)),
+      ),
+      child: Icon(
+        blocked ? Icons.block_rounded : (iface == 'lan' ? Icons.computer_rounded : Icons.smartphone_rounded),
+        color: color,
+      ),
+    );
+  }
 
   Widget _deviceCard(ConnectedDevice d) {
     final blocked = _blocked.contains(d.mac);
@@ -390,46 +444,42 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final pausedUntil = _pauses[d.mac];
     final busy = _working.contains(d.mac);
 
-    return Card(
-      child: InkWell(
-        borderRadius: BorderRadius.circular(20),
-        onTap: () => _openDevice(d.mac, d.hostname, ip: d.ip, mine: mine),
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Row(children: [
-            CircleAvatar(
-              radius: 24,
-              backgroundColor: (blocked ? AppColors.danger : AppColors.accent).withValues(alpha: 0.18),
-              child: Icon(
-                d.interface == 'lan' ? Icons.computer : Icons.smartphone,
-                color: blocked ? AppColors.danger : AppColors.accent,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                  Text(_name(d.mac, d.hostname),
-                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-                  if (mine) _badge('جهازك', AppColors.accent),
-                  if (isNew) _badge('جديد', AppColors.warning),
-                  if (pausedUntil != null) _badge('موقوف لحد ${_fmtTime(pausedUntil)}', AppColors.danger),
-                ]),
-                const SizedBox(height: 4),
-                Text('${d.ip}  •  ${d.mac}',
-                    textDirection: TextDirection.ltr,
-                    style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+    return GlassCard(
+      padding: const EdgeInsets.fromLTRB(14, 14, 10, 14),
+      borderColor: blocked ? AppColors.danger.withValues(alpha: 0.35) : null,
+      onTap: () => _openDevice(d.mac, d.hostname, ip: d.ip, mine: mine),
+      child: Row(children: [
+        _deviceIcon(d.mac, d.interface, blocked),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(_name(d.mac, d.hostname),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 4),
+            Text(d.ip,
+                textDirection: TextDirection.ltr,
+                style: const TextStyle(color: AppColors.muted, fontSize: 12.5)),
+            if (mine || isNew || pausedUntil != null) ...[
+              const SizedBox(height: 6),
+              Wrap(spacing: 6, runSpacing: 4, children: [
+                if (mine) const Pill('جهازك', AppColors.gold, icon: Icons.star_rounded),
+                if (isNew) const Pill('جديد', AppColors.warning, icon: Icons.fiber_new_rounded),
+                if (pausedUntil != null)
+                  Pill('موقوف لحد ${_fmtTime(pausedUntil)}', AppColors.danger, icon: Icons.timer_rounded),
               ]),
-            ),
-            busy
-                ? const SizedBox(width: 40, height: 24, child: Center(child: CircularProgressIndicator(strokeWidth: 2)))
-                : Switch(
-                    value: !blocked,
-                    onChanged: (allow) => _setBlocked(d.mac, !allow, isMine: mine),
-                  ),
+            ],
           ]),
         ),
-      ),
+        busy
+            ? const SizedBox(
+                width: 48, height: 24, child: Center(child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.gold)))
+            : Switch(
+                value: !blocked,
+                onChanged: (allow) => _setBlocked(d.mac, !allow, isMine: mine),
+              ),
+      ]),
     );
   }
 
@@ -440,23 +490,31 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
     final pausedUntil = _pauses[mac];
     final busy = _working.contains(mac);
-    return Card(
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-        leading: CircleAvatar(
-          backgroundColor: AppColors.danger.withValues(alpha: 0.18),
-          child: const Icon(Icons.block, color: AppColors.danger),
+    return GlassCard(
+      padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+      borderColor: AppColors.danger.withValues(alpha: 0.3),
+      onTap: () => _openDevice(mac, d?.hostname ?? '', ip: d?.ip),
+      child: Row(children: [
+        _deviceIcon(mac, d?.interface ?? '', true),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(_name(mac, d?.hostname), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 4),
+            Text(
+              pausedUntil != null ? 'هيرجع الساعة ${_fmtTime(pausedUntil)}' : (d == null ? 'مش متصل دلوقتي' : d.ip),
+              style: const TextStyle(color: AppColors.muted, fontSize: 12.5),
+            ),
+          ]),
         ),
-        title: Text(_name(mac, d?.hostname)),
-        subtitle: Text(
-          pausedUntil != null ? 'هيرجع ${_fmtTime(pausedUntil)}  •  $mac' : mac,
-          style: const TextStyle(color: AppColors.muted, fontSize: 12),
-        ),
-        onTap: () => _openDevice(mac, d?.hostname ?? '', ip: d?.ip),
-        trailing: busy
-            ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2))
-            : TextButton(onPressed: () => _setBlocked(mac, false), child: const Text('رجّع النت')),
-      ),
+        busy
+            ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.gold))
+            : TextButton.icon(
+                onPressed: () => _setBlocked(mac, false),
+                icon: const Icon(Icons.wifi_rounded, size: 18, color: AppColors.success),
+                label: const Text('رجّع النت', style: TextStyle(color: AppColors.success, fontWeight: FontWeight.w700)),
+              ),
+      ]),
     );
   }
 
@@ -470,14 +528,27 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.card,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
-      builder: (c) => Padding(
-        padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + MediaQuery.of(c).viewInsets.bottom),
+      backgroundColor: Colors.transparent,
+      builder: (c) => Container(
+        decoration: BoxDecoration(
+          color: AppColors.cardHi,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
+          border: Border(top: BorderSide(color: AppColors.gold.withValues(alpha: 0.4))),
+        ),
+        padding: EdgeInsets.fromLTRB(22, 12, 22, 22 + MediaQuery.of(c).viewInsets.bottom),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Center(
+            child: Container(
+              width: 42,
+              height: 4,
+              margin: const EdgeInsets.only(bottom: 16),
+              decoration: BoxDecoration(color: AppColors.muted.withValues(alpha: 0.4), borderRadius: BorderRadius.circular(4)),
+            ),
+          ),
+          Center(child: _deviceIcon(mac, '', blocked)),
+          const SizedBox(height: 10),
           Text(_name(mac, hostname),
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+              textAlign: TextAlign.center, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
           const SizedBox(height: 4),
           Text([if (ip != null) ip, mac, if (hostname.isNotEmpty && hostname != '*') hostname].join('  •  '),
               textAlign: TextAlign.center,
@@ -488,10 +559,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             controller: nameCtl,
             decoration: InputDecoration(
               labelText: 'سمّي الجهاز (مثلاً: موبايل أحمد)',
-              filled: true,
-              fillColor: AppColors.bg,
+              prefixIcon: const Icon(Icons.edit_rounded),
+              fillColor: AppColors.bg2,
               suffixIcon: IconButton(
-                icon: const Icon(Icons.check),
+                icon: const Icon(Icons.check_rounded, color: AppColors.gold),
                 onPressed: () async {
                   await _s.setAlias(mac, nameCtl.text);
                   await _s.addKnown([mac]);
@@ -506,8 +577,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           ),
           const SizedBox(height: 18),
           if (!blocked) ...[
-            const Text('إيقاف مؤقت', style: TextStyle(fontWeight: FontWeight.w600)),
-            const SizedBox(height: 8),
+            const Text('إيقاف مؤقت', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+            const SizedBox(height: 10),
             Wrap(spacing: 8, runSpacing: 8, children: [
               for (final d in const [
                 Duration(minutes: 15),
@@ -515,30 +586,38 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 Duration(hours: 1),
                 Duration(hours: 2),
               ])
-                ActionChip(
-                  label: Text(_fmtDuration(d)),
-                  avatar: const Icon(Icons.timer_outlined, size: 18),
-                  onPressed: () {
+                InkWell(
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: () {
                     Navigator.pop(c);
                     _setBlocked(mac, true, pauseFor: d, isMine: mine);
                   },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(14),
+                      color: AppColors.gold.withValues(alpha: 0.08),
+                      border: Border.all(color: AppColors.gold.withValues(alpha: 0.35)),
+                    ),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      const Icon(Icons.timer_outlined, size: 17, color: AppColors.gold),
+                      const SizedBox(width: 6),
+                      Text(_fmtDuration(d), style: const TextStyle(fontWeight: FontWeight.w700)),
+                    ]),
+                  ),
                 ),
             ]),
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             const Text(
-              'النت بيرجع تلقائياً لما التطبيق يكون مفتوح وانت على نفس الشبكة. '
-              'تقدر ترجّعه بإيدك في أي وقت.',
-              style: TextStyle(color: AppColors.muted, fontSize: 12),
+              'النت بيرجع لوحده طول ما التطبيق مفتوح وانت على نفس الشبكة، وتقدر ترجّعه بإيدك في أي وقت.',
+              style: TextStyle(color: AppColors.muted, fontSize: 12, height: 1.5),
             ),
             const SizedBox(height: 18),
           ],
-          FilledButton.icon(
-            style: FilledButton.styleFrom(
-              backgroundColor: blocked ? AppColors.accent : AppColors.danger,
-              minimumSize: const Size.fromHeight(50),
-            ),
-            icon: Icon(blocked ? Icons.wifi : Icons.block),
-            label: Text(blocked ? 'رجّع النت' : 'اقطع النت'),
+          GoldButton(
+            label: blocked ? 'رجّع النت' : 'اقطع النت',
+            icon: blocked ? Icons.wifi_rounded : Icons.block_rounded,
+            danger: !blocked,
             onPressed: () {
               Navigator.pop(c);
               _setBlocked(mac, !blocked, isMine: mine);
@@ -552,7 +631,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 setState(() => _known = _s.knownMacs);
                 if (c.mounted) Navigator.pop(c);
               },
-              child: const Text('ده جهاز معروف'),
+              child: const Text('ده جهاز معروف', style: TextStyle(color: AppColors.gold)),
             ),
           ],
         ]),
