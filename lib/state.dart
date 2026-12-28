@@ -4,6 +4,10 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 
 import 'router/router_adapter.dart';
+import 'services/history.dart';
+import 'services/notifier.dart';
+import 'services/telegram.dart';
+import 'services/widget_sync.dart';
 import 'storage.dart';
 
 /// One family member / group of devices with its own schedules.
@@ -110,7 +114,12 @@ class AppState extends ChangeNotifier {
     profiles = [for (final p in storage.readList('profiles')) Profile.fromJson(p)];
     events = [for (final e in storage.readList('events')) AppEvent.fromJson(e)];
     _scheduleBlocked = (storage.readObject('schedBlocked')['macs'] as List? ?? const []).map((e) => '$e').toSet();
+    history = History(storage);
+    remote = TelegramRemote(this);
   }
+
+  late final History history;
+  late final TelegramRemote remote;
 
   // ---- data
   RouterStatus? status;
@@ -139,6 +148,8 @@ class AppState extends ChangeNotifier {
   // ---------------------------------------------------------------- life
 
   void start() {
+    Notifier.init();
+    if (remote.enabled) remote.start();
     _loadMyIps();
     refresh();
     _fast = Timer.periodic(const Duration(seconds: 3), (_) => _tickSpeed());
@@ -148,6 +159,8 @@ class AppState extends ChangeNotifier {
   void stop() {
     _fast?.cancel();
     _slow?.cancel();
+    remote.stop();
+    history.save();
   }
 
   @override
@@ -210,7 +223,9 @@ class AppState extends ChangeNotifier {
           _updateUsage();
         } catch (_) {}
         await _enforceSchedules();
+        await _autoReboot();
       });
+      _afterRefresh();
       error = null;
     } on RouterException catch (e) {
       error = e.message;
@@ -254,7 +269,12 @@ class AppState extends ChangeNotifier {
     for (final d in fresh) {
       if (seen.contains(d.mac)) continue; // already announced this run
       addEvent('new', 'جهاز جديد اتصل: ${nameOf(d.mac, d.hostname)} (${d.ip})');
-      if (storage.newDeviceAlerts) onAlert('جهاز جديد اتصل بالشبكة: ${nameOf(d.mac, d.hostname)}');
+      if (storage.newDeviceAlerts) {
+        final msg = 'جهاز جديد اتصل بالشبكة: ${nameOf(d.mac, d.hostname)} (${d.ip})';
+        onAlert(msg);
+        Notifier.show('جهاز جديد على الشبكة', msg);
+        remote.notify(msg);
+      }
     }
   }
 
@@ -464,5 +484,87 @@ class AppState extends ChangeNotifier {
     usedBytes = 0;
     _updateUsage();
     _notify();
+  }
+
+  // ----------------------------------------------- after each refresh
+
+  double get usedToday {
+    final today = History.dayKey(DateTime.now());
+    final o = storage.readObject('dayBase');
+    if (o['day'] != today) {
+      storage.writeObject('dayBase', {'day': today, 'base': usedBytes});
+      return 0;
+    }
+    final v = usedBytes - ((o['base'] as num?)?.toDouble() ?? 0);
+    return v < 0 ? 0 : v;
+  }
+
+  void _afterRefresh() {
+    if (error != null) return;
+    history.record(
+      online: online.map((d) => d.mac).toSet(),
+      signalLevel: status?.signalLevel ?? signal?.level,
+      rsrp: signal?.rsrp,
+      usedTodayBytes: usedToday,
+    );
+    _usageAlerts();
+    WidgetSync.push(
+      speed: speed,
+      devices: online.length,
+      healthy: healthScore >= 70,
+      used: usedBytes,
+      quotaGb: storage.quotaGb,
+    );
+  }
+
+  void _usageAlerts() {
+    final q = storage.quotaGb;
+    if (q <= 0) return;
+    final ratio = usedBytes / (q * 1024 * 1024 * 1024);
+    final o = storage.readObject('usageAlert');
+    final period = periodStart.millisecondsSinceEpoch;
+    final sent = o['period'] == period ? ((o['level'] as num?)?.toInt() ?? 0) : 0;
+    final level = ratio >= 1 ? 100 : (ratio >= 0.8 ? 80 : 0);
+    if (level > sent) {
+      storage.writeObject('usageAlert', {'period': period, 'level': level});
+      final msg = level == 100 ? 'الباقة خلصت حسب عدّاد التطبيق' : 'استهلكت 80% من الباقة (${fmtBytesShort(usedBytes)})';
+      addEvent('info', msg);
+      Notifier.show('استهلاك الباقة', msg, channel: 'usage');
+      remote.notify(msg);
+      onAlert(msg);
+    }
+  }
+
+  static String fmtBytesShort(double b) => '${(b / (1024 * 1024 * 1024)).toStringAsFixed(1)} جيجا';
+
+  // ----------------------------------------------- scheduled reboot
+
+  bool get autoRebootOn => storage.readObject('autoReboot')['on'] == true;
+  int get autoRebootMinute => (storage.readObject('autoReboot')['min'] as num?)?.toInt() ?? 4 * 60;
+
+  Future<void> setAutoReboot(bool on, int minute) async {
+    final o = storage.readObject('autoReboot')
+      ..['on'] = on
+      ..['min'] = minute;
+    await storage.writeObject('autoReboot', o);
+    _notify();
+  }
+
+  /// Reboots once a day at the chosen time, if the app is running then.
+  Future<void> _autoReboot() async {
+    if (!autoRebootOn) return;
+    final now = DateTime.now();
+    final m = now.hour * 60 + now.minute;
+    final target = autoRebootMinute;
+    final today = History.dayKey(now);
+    final o = storage.readObject('autoReboot');
+    if (o['last'] == today) return;
+    if (m < target || m > target + 30) return;
+    o['last'] = today;
+    await storage.writeObject('autoReboot', o);
+    addEvent('info', 'ريستارت يومي تلقائي للراوتر');
+    try {
+      await router.reboot();
+    } catch (_) {}
   }
 }

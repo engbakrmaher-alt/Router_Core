@@ -1,4 +1,9 @@
 import 'package:flutter/material.dart';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../main.dart' show themeMode;
@@ -6,6 +11,9 @@ import '../services/updater.dart';
 import '../ui.dart';
 import 'common.dart';
 import 'diagnostics_screen.dart';
+import 'lock_screen.dart';
+import 'remote_screen.dart';
+import 'report_screen.dart';
 import 'login_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -18,6 +26,7 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   bool _checking = false;
+  bool _lockOn = false;
   AppUpdate? _update;
   String? _msg;
 
@@ -25,6 +34,85 @@ class _SettingsScreenState extends State<SettingsScreen> {
   void initState() {
     super.initState();
     if (widget.openUpdate) WidgetsBinding.instance.addPostFrameCallback((_) => _check());
+    AppLock.enabled.then((v) {
+      if (mounted) setState(() => _lockOn = v);
+    });
+  }
+
+  Future<String?> _askPin(String title) async {
+    final c = TextEditingController();
+    final r = await showDialog<String>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: Text(title),
+        content: TextField(
+          controller: c,
+          autofocus: true,
+          obscureText: true,
+          keyboardType: TextInputType.number,
+          maxLength: 6,
+          textDirection: TextDirection.ltr,
+          decoration: const InputDecoration(labelText: '4 لـ 6 أرقام'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d), child: const Text('إلغاء')),
+          FilledButton(onPressed: () => Navigator.pop(d, c.text), child: const Text('تمام')),
+        ],
+      ),
+    );
+    if (r == null || !RegExp(r'^\d{4,6}$').hasMatch(r)) return null;
+    return r;
+  }
+
+  Future<void> _toggleLock(bool on) async {
+    if (on) {
+      final a = await _askPin('اختار رقم سري');
+      if (a == null) return;
+      final b = await _askPin('اكتبه تاني');
+      if (b != a) {
+        if (mounted) snack(context, 'الرقمين مش زي بعض', error: true);
+        return;
+      }
+      await AppLock.setPin(a);
+    } else {
+      final a = await _askPin('اكتب الرقم السري الحالي');
+      if (a == null || !await AppLock.check(a)) {
+        if (mounted) snack(context, 'الرقم غلط', error: true);
+        return;
+      }
+      await AppLock.disable();
+    }
+    setState(() => _lockOn = on);
+  }
+
+  Future<void> _backup() async {
+    final s = AppScope.read(context);
+    final bytes = Uint8List.fromList(utf8.encode(const JsonEncoder.withIndent('  ').convert(s.storage.exportAll())));
+    final now = DateTime.now();
+    final name = 'RouterCore-backup-${now.year}-${now.month}-${now.day}.json';
+    try {
+      final path = await FilePicker.platform.saveFile(dialogTitle: 'احفظ النسخة الاحتياطية', fileName: name, bytes: bytes);
+      if (path == null) return;
+      if (!Platform.isAndroid && !Platform.isIOS) await File(path).writeAsBytes(bytes);
+      if (mounted) snack(context, 'النسخة اتحفظت');
+    } catch (e) {
+      if (mounted) snack(context, 'الحفظ فشل: $e', error: true);
+    }
+  }
+
+  Future<void> _restore() async {
+    final s = AppScope.read(context);
+    try {
+      final r = await FilePicker.platform.pickFiles(type: FileType.any, withData: true);
+      final data = r?.files.single.bytes;
+      if (data == null) return;
+      final n = await s.storage.importAll(jsonDecode(utf8.decode(data)) as Map<String, dynamic>);
+      if (mounted) {
+        await confirmDialog(context, 'اترجعت', 'رجّعنا $n إعداد. اقفل التطبيق وافتحه تاني عشان كل حاجة تظهر.', ok: 'تمام');
+      }
+    } catch (e) {
+      if (mounted) snack(context, '$e', error: true);
+    }
   }
 
   Future<void> _check() async {
@@ -95,6 +183,87 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 style: TextStyle(color: p.muted, fontSize: 12, height: 1.5),
               ),
             ],
+          ]),
+        ),
+        const SectionTitle('الحماية والبيانات'),
+        AppCard(
+          child: Row(children: [
+            IconTile(Icons.lock_rounded, color: p.primary),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('قفل التطبيق', style: TextStyle(fontWeight: FontWeight.w800, color: p.text)),
+                Text('رقم سري، وبصمة لو جهازك بيدعمها', style: TextStyle(color: p.muted, fontSize: 12.5)),
+              ]),
+            ),
+            Switch(value: _lockOn, onChanged: _toggleLock),
+          ]),
+        ),
+        AppCard(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              IconTile(Icons.backup_rounded, color: p.primary),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('نسخة احتياطية', style: TextStyle(fontWeight: FontWeight.w800, color: p.text)),
+                  Text('الأسامي والملفات والمواعيد والإعدادات. من غير باسوردات.', style: TextStyle(color: p.muted, fontSize: 12.5)),
+                ]),
+              ),
+            ]),
+            const SizedBox(height: 10),
+            Row(children: [
+              Expanded(child: PrimaryButton(outlined: true, label: 'احفظ نسخة', icon: Icons.save_alt_rounded, onPressed: _backup)),
+              const SizedBox(width: 8),
+              Expanded(child: PrimaryButton(outlined: true, label: 'رجّع نسخة', icon: Icons.restore_rounded, onPressed: _restore)),
+            ]),
+          ]),
+        ),
+        const SectionTitle('أدوات إضافية'),
+        AppCard(
+          child: Row(children: [
+            IconTile(Icons.restart_alt_rounded, color: p.primary),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('ريستارت يومي للراوتر', style: TextStyle(fontWeight: FontWeight.w800, color: p.text)),
+                Text(s.autoRebootOn ? 'كل يوم الساعة ${fmtMinutes(s.autoRebootMinute)} (والتطبيق شغال)' : 'بيحسّن النت لو بيهنج',
+                    style: TextStyle(color: p.muted, fontSize: 12.5)),
+              ]),
+            ),
+            TextButton(
+              onPressed: () async {
+                final t = await showTimePicker(
+                    context: context,
+                    initialTime: TimeOfDay(hour: s.autoRebootMinute ~/ 60, minute: s.autoRebootMinute % 60));
+                if (t != null) await s.setAutoReboot(s.autoRebootOn, t.hour * 60 + t.minute);
+              },
+              child: const Text('الوقت'),
+            ),
+            Switch(value: s.autoRebootOn, onChanged: (v) => s.setAutoReboot(v, s.autoRebootMinute)),
+          ]),
+        ),
+        AppCard(
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AppScope(state: s, child: const ReportScreen()))),
+          child: Row(children: [
+            IconTile(Icons.insights_rounded, color: p.primary),
+            const SizedBox(width: 12),
+            Expanded(child: Text('التقرير الأسبوعي', style: TextStyle(fontWeight: FontWeight.w800, color: p.text))),
+            Icon(Icons.chevron_left_rounded, color: p.muted),
+          ]),
+        ),
+        AppCard(
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AppScope(state: s, child: const RemoteScreen()))),
+          child: Row(children: [
+            IconTile(Icons.send_rounded, color: p.primary),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('التحكم من بره البيت', style: TextStyle(fontWeight: FontWeight.w800, color: p.text)),
+                Text(s.remote.running ? 'شغال عن طريق تليجرام' : 'عن طريق بوت تليجرام بتاعك', style: TextStyle(color: p.muted, fontSize: 12.5)),
+              ]),
+            ),
+            Icon(Icons.chevron_left_rounded, color: p.muted),
           ]),
         ),
         const SectionTitle('الشكل'),

@@ -278,6 +278,26 @@ class _DeviceSheetState extends State<_DeviceSheet> {
               if (profile != null) info('الملف', profile.name),
             ]),
           ),
+          if (s.history.sessionsOf(mac).isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Text('سجل الاتصال', style: TextStyle(fontWeight: FontWeight.w800, color: p.text)),
+            const SizedBox(height: 4),
+            for (final se in s.history.sessionsOf(mac).take(5))
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 3),
+                child: Row(children: [
+                  Icon(Icons.circle, size: 8, color: p.accent),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      '${fmtAgo(DateTime.fromMillisecondsSinceEpoch(se.start))} ← ${fmtClock(DateTime.fromMillisecondsSinceEpoch(se.end))}'
+                      '  (${Duration(milliseconds: se.end - se.start).inMinutes} د)',
+                      style: TextStyle(color: p.muted, fontSize: 12.5),
+                    ),
+                  ),
+                ]),
+              ),
+          ],
           const SizedBox(height: 14),
           TextField(
             controller: _name,

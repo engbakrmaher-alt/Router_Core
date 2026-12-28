@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
+import 'screens/lock_screen.dart';
 import 'screens/login_screen.dart';
 import 'storage.dart';
 import 'ui.dart';
@@ -111,7 +112,7 @@ class RouterCoreApp extends StatelessWidget {
         themeMode: mode,
         theme: buildTheme(Palette.light, Brightness.light),
         darkTheme: buildTheme(Palette.dark, Brightness.dark),
-        home: LoginScreen(storage: storage),
+        home: LockGate(child: LoginScreen(storage: storage)),
       ),
     );
   }

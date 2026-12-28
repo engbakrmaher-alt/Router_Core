@@ -120,6 +120,61 @@ class AppStorage {
     await _prefs.setInt('billingDay', day);
   }
 
+  // ---- backup (no passwords: those live only in secure storage)
+  static const _backupSkip = {'history', 'events', 'usage', 'dayBase', 'schedBlocked', 'usageAlert', 'telegram', 'pauses'};
+
+  Map<String, dynamic> exportAll() => {
+        'app': 'Router Core',
+        'version': 1,
+        'saved': DateTime.now().toIso8601String(),
+        'data': {
+          for (final k in _prefs.getKeys())
+            if (!_backupSkip.contains(k)) k: _prefs.get(k),
+        },
+      };
+
+  Future<int> importAll(Map<String, dynamic> j) async {
+    if (j['app'] != 'Router Core' || j['data'] is! Map) throw 'الملف ده مش نسخة احتياطية من Router Core';
+    var n = 0;
+    for (final e in (j['data'] as Map).entries) {
+      final k = '${e.key}';
+      final v = e.value;
+      if (_backupSkip.contains(k)) continue;
+      if (v is bool) {
+        await _prefs.setBool(k, v);
+      } else if (v is int) {
+        await _prefs.setInt(k, v);
+      } else if (v is double) {
+        await _prefs.setDouble(k, v);
+      } else if (v is String) {
+        await _prefs.setString(k, v);
+      } else if (v is List) {
+        await _prefs.setStringList(k, [for (final x in v) '$x']);
+      } else {
+        continue;
+      }
+      n++;
+    }
+    return n;
+  }
+
+  // ---- saved routers (passwords per router in secure storage)
+  List<Map<String, dynamic>> get routers => readList('routers');
+  Future<void> saveRouter(String name, String host, String user) async {
+    final list = routers..removeWhere((r) => r['host'] == host);
+    list.insert(0, {'name': name, 'host': host, 'user': user});
+    await writeList('routers', list);
+  }
+
+  Future<void> removeRouter(String host) async {
+    await writeList('routers', routers..removeWhere((r) => r['host'] == host));
+    await _secure.delete(key: 'password@$host');
+  }
+
+  Future<String?> readPasswordFor(String host) async =>
+      await _secure.read(key: 'password@$host') ?? (host == this.host ? await readPassword() : null);
+  Future<void> writePasswordFor(String host, String v) => _secure.write(key: 'password@$host', value: v);
+
   Map<String, String> _readMap(String key) {
     final raw = _prefs.getString(key);
     if (raw == null) return {};

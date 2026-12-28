@@ -8,7 +8,7 @@ permissions:
   contents: write   # needed to publish the release
 
 env:
-  APP_VERSION: '0.4'
+  APP_VERSION: '0.5'
 
 jobs:
   android:
@@ -28,13 +28,9 @@ jobs:
       - name: Create Android project files
         run: flutter create --platforms=android --org com.bakr --project-name router_control .
 
-      # Router is plain HTTP on the LAN; the update button opens https links.
-      - name: Configure Android manifest
-        run: |
-          M=android/app/src/main/AndroidManifest.xml
-          sed -i '0,/<application/s//<uses-permission android:name="android.permission.INTERNET"\/>\n    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"\/>\n    <queries><intent><action android:name="android.intent.action.VIEW"\/><data android:scheme="https"\/><\/intent><\/queries>\n    <application android:usesCleartextTraffic="true"/' "$M"
-          sed -i 's/android:label="router_control"/android:label="Router Core"/' "$M"
-          cat "$M"
+      # Permissions, home widget, biometric activity, desugaring
+      - name: Configure Android project
+        run: python3 tool/patch_android.py
 
       - run: flutter pub get
       - name: Generate app icon

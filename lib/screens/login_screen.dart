@@ -59,8 +59,10 @@ class _LoginScreenState extends State<LoginScreen> {
     try {
       await router.login(user, pass);
       await widget.storage.saveLogin(host, user, _remember);
+      await widget.storage.saveRouter(router.modelName, host, user);
       if (_remember) {
         await widget.storage.writePassword(pass);
+        await widget.storage.writePasswordFor(host, pass);
       } else {
         await widget.storage.deletePassword();
       }
@@ -129,7 +131,33 @@ class _LoginScreenState extends State<LoginScreen> {
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Text('ادخل على الراوتر',
                     style: TextStyle(fontFamily: 'Amiri', fontSize: 22, color: p.text)),
-                const SizedBox(height: 14),
+                const SizedBox(height: 10),
+                if (widget.storage.routers.length > 1 ||
+                    (widget.storage.routers.length == 1 && widget.storage.routers.first['host'] != _host.text)) ...[
+                  Text('الراوترات المحفوظة (دوسة طويلة للمسح)', style: TextStyle(color: p.muted, fontSize: 12.5)),
+                  const SizedBox(height: 6),
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    for (final r in widget.storage.routers)
+                      GestureDetector(
+                        onLongPress: () async {
+                          await widget.storage.removeRouter('${r['host']}');
+                          setState(() {});
+                        },
+                        child: ChoiceChip(
+                          selected: _host.text == r['host'],
+                          avatar: Icon(Icons.router_rounded, size: 18, color: p.primary),
+                          label: Text('${r['name']} • ${r['host']}'),
+                          onSelected: (_) async {
+                            _host.text = '${r['host']}';
+                            _user.text = '${r['user']}';
+                            _pass.text = await widget.storage.readPasswordFor('${r['host']}') ?? '';
+                            setState(() {});
+                          },
+                        ),
+                      ),
+                  ]),
+                  const SizedBox(height: 12),
+                ],
                 TextField(
                   controller: _host,
                   keyboardType: TextInputType.url,
