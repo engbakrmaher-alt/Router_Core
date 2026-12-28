@@ -35,12 +35,9 @@ for sub in ['layout', 'xml', 'drawable']:
 kt_dir = next((root / 'src/main/kotlin').rglob('MainActivity.kt')).parent
 shutil.copy('platform/android/kotlin/RouterWidgetProvider.kt', kt_dir / 'RouterWidgetProvider.kt')
 
-# local_auth needs a FragmentActivity
+# our MainActivity: FragmentActivity (biometrics) + widget refresh channel
 main = kt_dir / 'MainActivity.kt'
-t = main.read_text()
-t = t.replace('io.flutter.embedding.android.FlutterActivity', 'io.flutter.embedding.android.FlutterFragmentActivity')
-t = re.sub(r':\s*FlutterActivity\(\)', ': FlutterFragmentActivity()', t)
-main.write_text(t)
+shutil.copy('platform/android/kotlin/MainActivity.kt', main)
 
 # flutter_local_notifications needs core library desugaring
 g = root / 'build.gradle.kts'

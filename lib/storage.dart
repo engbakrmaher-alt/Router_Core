@@ -120,6 +120,9 @@ class AppStorage {
     await _prefs.setInt('billingDay', day);
   }
 
+  /// Plain value for the Android home widget (read natively as flutter.<key>).
+  Future<void> setRaw(String key, String v) => _prefs.setString(key, v);
+
   // ---- backup (no passwords: those live only in secure storage)
   static const _backupSkip = {'history', 'events', 'usage', 'dayBase', 'schedBlocked', 'usageAlert', 'telegram', 'pauses'};
 
@@ -129,7 +132,7 @@ class AppStorage {
         'saved': DateTime.now().toIso8601String(),
         'data': {
           for (final k in _prefs.getKeys())
-            if (!_backupSkip.contains(k)) k: _prefs.get(k),
+            if (!_backupSkip.contains(k) && !k.startsWith('rc_')) k: _prefs.get(k),
         },
       };
 

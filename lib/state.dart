@@ -508,6 +508,7 @@ class AppState extends ChangeNotifier {
     );
     _usageAlerts();
     WidgetSync.push(
+      storage: storage,
       speed: speed,
       devices: online.length,
       healthy: healthScore >= 70,
