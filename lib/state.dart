@@ -223,7 +223,6 @@ class AppState extends ChangeNotifier {
           _updateUsage();
         } catch (_) {}
         await _enforceSchedules();
-        await _autoReboot();
       });
       _afterRefresh();
       error = null;
@@ -536,35 +535,4 @@ class AppState extends ChangeNotifier {
   }
 
   static String fmtBytesShort(double b) => '${(b / (1024 * 1024 * 1024)).toStringAsFixed(1)} جيجا';
-
-  // ----------------------------------------------- scheduled reboot
-
-  bool get autoRebootOn => storage.readObject('autoReboot')['on'] == true;
-  int get autoRebootMinute => (storage.readObject('autoReboot')['min'] as num?)?.toInt() ?? 4 * 60;
-
-  Future<void> setAutoReboot(bool on, int minute) async {
-    final o = storage.readObject('autoReboot')
-      ..['on'] = on
-      ..['min'] = minute;
-    await storage.writeObject('autoReboot', o);
-    _notify();
-  }
-
-  /// Reboots once a day at the chosen time, if the app is running then.
-  Future<void> _autoReboot() async {
-    if (!autoRebootOn) return;
-    final now = DateTime.now();
-    final m = now.hour * 60 + now.minute;
-    final target = autoRebootMinute;
-    final today = History.dayKey(now);
-    final o = storage.readObject('autoReboot');
-    if (o['last'] == today) return;
-    if (m < target || m > target + 30) return;
-    o['last'] = today;
-    await storage.writeObject('autoReboot', o);
-    addEvent('info', 'ريستارت يومي تلقائي للراوتر');
-    try {
-      await router.reboot();
-    } catch (_) {}
-  }
 }

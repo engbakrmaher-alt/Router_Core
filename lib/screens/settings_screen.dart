@@ -14,6 +14,8 @@ import 'diagnostics_screen.dart';
 import 'lock_screen.dart';
 import 'remote_screen.dart';
 import 'report_screen.dart';
+import 'restart_screen.dart';
+import 'sites_screen.dart';
 import 'login_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -221,26 +223,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
         const SectionTitle('أدوات إضافية'),
         AppCard(
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AppScope(state: s, child: const RestartScreen()))),
           child: Row(children: [
             IconTile(Icons.restart_alt_rounded, color: p.primary),
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('ريستارت يومي للراوتر', style: TextStyle(fontWeight: FontWeight.w800, color: p.text)),
-                Text(s.autoRebootOn ? 'كل يوم الساعة ${fmtMinutes(s.autoRebootMinute)} (والتطبيق شغال)' : 'بيحسّن النت لو بيهنج',
-                    style: TextStyle(color: p.muted, fontSize: 12.5)),
+                Text('ريستارت تلقائي للراوتر', style: TextStyle(fontWeight: FontWeight.w800, color: p.text)),
+                Text('من الراوتر نفسه، شغال حتى والتطبيق مقفول', style: TextStyle(color: p.muted, fontSize: 12.5)),
               ]),
             ),
-            TextButton(
-              onPressed: () async {
-                final t = await showTimePicker(
-                    context: context,
-                    initialTime: TimeOfDay(hour: s.autoRebootMinute ~/ 60, minute: s.autoRebootMinute % 60));
-                if (t != null) await s.setAutoReboot(s.autoRebootOn, t.hour * 60 + t.minute);
-              },
-              child: const Text('الوقت'),
-            ),
-            Switch(value: s.autoRebootOn, onChanged: (v) => s.setAutoReboot(v, s.autoRebootMinute)),
+            Icon(Icons.chevron_left_rounded, color: p.muted),
+          ]),
+        ),
+        AppCard(
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AppScope(state: s, child: const SitesScreen()))),
+          child: Row(children: [
+            IconTile(Icons.public_off_rounded, color: p.primary),
+            const SizedBox(width: 12),
+            Expanded(child: Text('حجب المواقع', style: TextStyle(fontWeight: FontWeight.w800, color: p.text))),
+            Icon(Icons.chevron_left_rounded, color: p.muted),
           ]),
         ),
         AppCard(

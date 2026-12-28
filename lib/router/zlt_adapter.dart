@@ -26,6 +26,8 @@ class ZltAdapter extends RouterAdapter {
   static const _cmdSms = 12;
   static const _cmdReboot = 6;
   static const _cmdWanInfo = 133;
+  static const _cmdUrlFilter = 26;
+  static const _cmdTimedRestart = 263;
   static const _cmdSignal = 205;
   static const _maxRules = 32;
   static const _appTag = 'RC';
@@ -425,6 +427,73 @@ class ZltAdapter extends RouterAdapter {
     final keep = rules.where((r) => r['mac'] != m).toList();
     if (keep.length != rules.length) await _saveRules(keep);
     await _wifiAllow(m);
+  }
+
+  // -------------------------------------------------------- URL filter
+
+  @override
+  Future<List<UrlRule>> urlRules() async {
+    final d = await _send({'cmd': _cmdUrlFilter, 'getfun': true});
+    return [
+      for (final r in (d['datas'] as List? ?? const []))
+        if (r is Map)
+          UrlRule(
+            url: '${r['url'] ?? ''}',
+            remark: '${r['remark'] ?? ''}',
+            ipVersion: '${r['ippro'] ?? 'IPV4'}',
+            enabled: r['enableRule'] != false,
+          )
+    ];
+  }
+
+  /// Sends the whole list (the router keeps at most 32) and applies it.
+  @override
+  Future<void> saveUrlRules(List<UrlRule> rules) async {
+    if (rules.length > 32) {
+      throw RouterException(RouterErrorKind.failed, 'الراوتر بيقبل 32 قاعدة بس. امسح شوية الأول.');
+    }
+    final d = await _send({
+      'cmd': _cmdUrlFilter,
+      'method': 'POST',
+      'success': true,
+      'datas': [
+        for (final r in rules)
+          {'enableLink': false, 'remark': r.remark, 'ippro': r.ipVersion, 'url': r.url, 'enableRule': r.enabled}
+      ],
+    });
+    if (d['success'] != true) throw RouterException(RouterErrorKind.failed, 'الراوتر رفض قايمة المواقع');
+    await _send({'cmd': _cmdApplyFilter, 'method': 'POST'});
+  }
+
+  // ---------------------------------------------------- timed restart
+
+  @override
+  Future<RestartSchedule> restartSchedule() async {
+    final d = await _send({'cmd': _cmdTimedRestart});
+    return RestartSchedule(
+      enabled: '${d['timrRestartSwitch']}' == '1',
+      hour: _int(d['restartHour']),
+      minute: _int(d['restartMinute']),
+      days: [for (final c in '${d['restartWeek'] ?? ''}'.split('')) if (int.tryParse(c) != null) int.parse(c)],
+    );
+  }
+
+  @override
+  Future<void> saveRestartSchedule(RestartSchedule r) async {
+    String two(int v) => v.toString().padLeft(2, '0');
+    final body = r.enabled
+        ? {
+            'cmd': _cmdTimedRestart,
+            'method': 'POST',
+            'timrRestartSwitch': '1', // sic: the router's own spelling
+            'restartHour': two(r.hour),
+            'restartMinute': two(r.minute),
+            'restartSecond': '00',
+            'restartWeek': (r.days.toSet().toList()..sort()).join(),
+          }
+        : {'cmd': _cmdTimedRestart, 'method': 'POST', 'timrRestartSwitch': '0'};
+    final d = await _send(body);
+    if (d['success'] != true) throw RouterException(RouterErrorKind.failed, 'الراوتر رفض ميعاد الريستارت');
   }
 
   // ----------------------------------------------------- traffic/signal

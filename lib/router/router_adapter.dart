@@ -87,6 +87,24 @@ class SignalInfo {
   });
 }
 
+/// One blocked website on the router (URL filter).
+class UrlRule {
+  final String url;
+  final String remark;
+  final String ipVersion; // IPV4 / IPV6
+  final bool enabled;
+  const UrlRule({required this.url, this.remark = '', this.ipVersion = 'IPV4', this.enabled = true});
+}
+
+/// Router's own timed restart.
+class RestartSchedule {
+  final bool enabled;
+  final int hour;
+  final int minute;
+  final List<int> days; // 1 = Monday ... 7 = Sunday
+  const RestartSchedule({required this.enabled, required this.hour, required this.minute, required this.days});
+}
+
 class WifiSettings {
   final bool enabled;
   final String ssid;
@@ -170,6 +188,10 @@ abstract class RouterAdapter {
   // Optional features. Adapters that can't do one keep the default, which says so.
   Future<WanTraffic> traffic() => _unsupported();
   Future<SignalInfo> signal() => _unsupported();
+  Future<List<UrlRule>> urlRules() => _unsupported();
+  Future<void> saveUrlRules(List<UrlRule> rules) => _unsupported();
+  Future<RestartSchedule> restartSchedule() => _unsupported();
+  Future<void> saveRestartSchedule(RestartSchedule r) => _unsupported();
   Future<WifiSettings> wifiSettings() => _unsupported();
   Future<void> saveWifiSettings(WifiSettings w) => _unsupported();
   Future<UssdReply> sendUssd(String code) => _unsupported();

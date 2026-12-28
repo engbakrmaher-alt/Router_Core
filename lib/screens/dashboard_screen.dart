@@ -8,6 +8,7 @@ import '../ui.dart';
 import 'common.dart';
 import 'diagnostics_screen.dart';
 import 'report_screen.dart';
+import 'sites_screen.dart';
 import 'settings_screen.dart';
 import 'shell.dart';
 import 'sms_screen.dart';
@@ -84,6 +85,7 @@ class DashboardScreen extends StatelessWidget {
             _Tool(Icons.dialpad_rounded, 'الرصيد والباقات', () => _push(context, UssdScreen(guard: s))),
             _Tool(Icons.sms_outlined, 'رسائل الشريحة', () => _push(context, SmsScreen(guard: s))),
             _Tool(Icons.restart_alt_rounded, 'ريستارت الراوتر', () => _reboot(context, s)),
+            _Tool(Icons.public_off_rounded, 'حجب المواقع', () => _push(context, const SitesScreen())),
             _Tool(Icons.insights_rounded, 'التقرير الأسبوعي', () => _push(context, const ReportScreen())),
             _Tool(Icons.settings_outlined, 'الإعدادات', () => _push(context, const SettingsScreen())),
           ]),

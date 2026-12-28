@@ -64,6 +64,15 @@ jobs:
         run: |
           $f = 'windows/runner/main.cpp'
           (Get-Content $f) -replace 'L"router_control"', 'L"Router Core"' | Set-Content $f
+      # New MSVC refuses the old coroutine headers some plugins still use
+      - name: Allow plugin coroutine headers
+        shell: pwsh
+        run: |
+          $f = 'windows/CMakeLists.txt'
+          $t = Get-Content $f -Raw
+          $t = $t -replace '(project\([^)]*\))', "`$1`nadd_compile_definitions(_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS)"
+          Set-Content $f $t
+          Select-String -Path $f -Pattern 'SILENCE'
       - run: flutter pub get
       - name: Generate app icon
         shell: pwsh
