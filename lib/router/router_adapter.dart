@@ -171,7 +171,7 @@ abstract class RouterAdapter {
   Future<WanTraffic> traffic() => _unsupported();
   Future<SignalInfo> signal() => _unsupported();
   Future<WifiSettings> wifiSettings() => _unsupported();
-  Future<void> saveWifiSettings(WifiSettings s) => _unsupported();
+  Future<void> saveWifiSettings(WifiSettings w) => _unsupported();
   Future<UssdReply> sendUssd(String code) => _unsupported();
   Future<void> cancelUssd() => _unsupported();
   Future<List<SmsMessage>> smsInbox() => _unsupported();

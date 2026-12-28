@@ -29,10 +29,12 @@ class _SpeedTestScreenState extends State<SpeedTestScreen> {
     });
     try {
       final r = await SpeedTest.run((stage, prog) {
-        if (mounted) setState(() {
-          _stage = stage;
-          _progress = prog;
-        });
+        if (mounted) {
+          setState(() {
+            _stage = stage;
+            _progress = prog;
+          });
+        }
       });
       if (mounted) {
         setState(() => _result = r);

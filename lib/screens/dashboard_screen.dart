@@ -27,7 +27,6 @@ class DashboardScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
-    final p = context.pal;
     return TabPage(
       title: 'Router Core',
       onRefresh: () => s.refresh(),
