@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../router/router_adapter.dart';
-import '../session.dart';
+import '../state.dart';
 import '../ui.dart';
 
 class WifiScreen extends StatefulWidget {
-  final SessionGuard guard;
+  final AppState guard;
   const WifiScreen({super.key, required this.guard});
 
   @override
@@ -35,7 +35,7 @@ class _WifiScreenState extends State<WifiScreen> {
       _error = null;
     });
     try {
-      final w = await widget.guard.run(widget.guard.router.wifiSettings);
+      final w = await widget.guard.guarded(widget.guard.router.wifiSettings);
       _current = w;
       _ssid.text = w.ssid;
       _pass.text = w.password;
@@ -64,14 +64,14 @@ class _WifiScreenState extends State<WifiScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('حفظ إعدادات الواي فاي'),
-        content: const Text(
+        title: Text('حفظ إعدادات الواي فاي'),
+        content: Text(
           'كل الأجهزة هتفصل من الواي فاي ثواني. لو غيّرت الاسم أو الباسورد، '
           'لازم تتصل تاني بالبيانات الجديدة، والتطبيق نفسه هيفصل لحد ما موبايلك يتصل.',
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('إلغاء')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('احفظ')),
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text('إلغاء')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: Text('احفظ')),
         ],
       ),
     );
@@ -90,11 +90,11 @@ class _WifiScreenState extends State<WifiScreen> {
       cipher: c.cipher,
     );
     try {
-      await widget.guard.run(() => widget.guard.router.saveWifiSettings(updated));
+      await widget.guard.guarded(() => widget.guard.router.saveWifiSettings(updated));
       _current = updated;
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('اتحفظ. الواي فاي بيعيد التشغيل دلوقتي.')),
+          SnackBar(content: Text('اتحفظ. الواي فاي بيعيد التشغيل دلوقتي.')),
         );
       }
     } on RouterException catch (e) {
@@ -117,20 +117,20 @@ class _WifiScreenState extends State<WifiScreen> {
   void _showQr() {
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: AppColors.cardHi,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(30))),
+      backgroundColor: context.pal.card,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(30))),
       builder: (c) => Padding(
-        padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
+        padding: EdgeInsets.fromLTRB(24, 24, 24, 32),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Text('امسح الكود عشان تتصل', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 16),
+          Text('امسح الكود عشان تتصل', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          SizedBox(height: 16),
           Container(
-            padding: const EdgeInsets.all(14),
+            padding: EdgeInsets.all(14),
             decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
             child: QrImageView(data: _qrData(), size: 220, backgroundColor: Colors.white),
           ),
-          const SizedBox(height: 12),
-          Text(_ssid.text.trim(), style: const TextStyle(color: AppColors.muted)),
+          SizedBox(height: 12),
+          Text(_ssid.text.trim(), style: TextStyle(color: context.pal.muted)),
         ]),
       ),
     );
@@ -140,31 +140,31 @@ class _WifiScreenState extends State<WifiScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('الواي فاي', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: Text('الواي فاي', style: TextStyle(fontWeight: FontWeight.w800)),
         actions: [
           if (_current != null)
             IconButton(
               tooltip: 'QR للمشاركة',
-              icon: const Icon(Icons.qr_code_rounded, color: AppColors.gold),
+              icon: Icon(Icons.qr_code_rounded, color: context.pal.primary),
               onPressed: _showQr,
             ),
         ],
       ),
       body: LuxBackground(
         child: _loading
-            ? const Center(child: CircularProgressIndicator(color: AppColors.gold))
+            ? Center(child: CircularProgressIndicator(color: context.pal.primary))
             : ListView(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+                padding: EdgeInsets.fromLTRB(20, 8, 20, 32),
                 children: [
-                  const Text('غيّر اسم الشبكة والباسورد، أو اخفي الشبكة. (2.4 جيجا)',
-                      style: TextStyle(color: AppColors.muted)),
-                  const SizedBox(height: 16),
+                  Text('غيّر اسم الشبكة والباسورد، أو اخفي الشبكة. (2.4 جيجا)',
+                      style: TextStyle(color: context.pal.muted)),
+                  SizedBox(height: 16),
                   TextField(
                     controller: _ssid,
                     enabled: _current != null,
-                    decoration: const InputDecoration(labelText: 'اسم الشبكة', prefixIcon: Icon(Icons.wifi_rounded)),
+                    decoration: InputDecoration(labelText: 'اسم الشبكة', prefixIcon: Icon(Icons.wifi_rounded)),
                   ),
-                  const SizedBox(height: 12),
+                  SizedBox(height: 12),
                   if (!(_current?.isOpen ?? false))
                     TextField(
                       controller: _pass,
@@ -173,37 +173,37 @@ class _WifiScreenState extends State<WifiScreen> {
                       textDirection: TextDirection.ltr,
                       decoration: InputDecoration(
                         labelText: 'باسورد الواي فاي',
-                        prefixIcon: const Icon(Icons.lock_rounded),
+                        prefixIcon: Icon(Icons.lock_rounded),
                         suffixIcon: IconButton(
                           icon: Icon(_showPass ? Icons.visibility_off_rounded : Icons.visibility_rounded),
                           onPressed: () => setState(() => _showPass = !_showPass),
                         ),
                       ),
                     ),
-                  const SizedBox(height: 8),
+                  SizedBox(height: 8),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     value: _hidden,
                     onChanged: _current == null ? null : (v) => setState(() => _hidden = v),
-                    title: const Text('إخفاء الشبكة', style: TextStyle(fontWeight: FontWeight.w700)),
-                    subtitle: const Text('محدش هيشوفها غير لو كتب اسمها بإيده',
-                        style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
+                    title: Text('إخفاء الشبكة', style: TextStyle(fontWeight: FontWeight.w700)),
+                    subtitle: Text('محدش هيشوفها غير لو كتب اسمها بإيده',
+                        style: TextStyle(color: context.pal.muted, fontSize: 12.5)),
                   ),
                   if (_error != null) ...[
-                    const SizedBox(height: 8),
-                    GlassCard(
+                    SizedBox(height: 8),
+                    AppCard(
                       margin: EdgeInsets.zero,
-                      borderColor: AppColors.danger.withValues(alpha: 0.45),
+                      borderColor: context.pal.danger.withValues(alpha: 0.45),
                       child: Row(children: [
-                        const Icon(Icons.error_outline_rounded, color: AppColors.danger),
-                        const SizedBox(width: 10),
+                        Icon(Icons.error_outline_rounded, color: context.pal.danger),
+                        SizedBox(width: 10),
                         Expanded(child: Text(_error!)),
-                        if (_current == null) TextButton(onPressed: _load, child: const Text('حاول تاني')),
+                        if (_current == null) TextButton(onPressed: _load, child: Text('حاول تاني')),
                       ]),
                     ),
                   ],
-                  const SizedBox(height: 22),
-                  GoldButton(
+                  SizedBox(height: 22),
+                  PrimaryButton(
                     label: 'حفظ التغييرات',
                     icon: Icons.save_rounded,
                     busy: _saving,

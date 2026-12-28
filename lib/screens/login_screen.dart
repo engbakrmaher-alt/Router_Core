@@ -5,11 +5,12 @@ import '../router/zlt_adapter.dart';
 import '../storage.dart';
 import '../ui.dart';
 import 'diagnostics_screen.dart';
-import 'home_screen.dart';
+import 'shell.dart';
 
 class LoginScreen extends StatefulWidget {
   final AppStorage storage;
-  const LoginScreen({super.key, required this.storage});
+  final bool autoLogin;
+  const LoginScreen({super.key, required this.storage, this.autoLogin = true});
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -30,7 +31,7 @@ class _LoginScreenState extends State<LoginScreen> {
     _host = TextEditingController(text: widget.storage.host);
     _user = TextEditingController(text: widget.storage.username);
     _remember = widget.storage.rememberPassword;
-    _tryAutoLogin();
+    if (widget.autoLogin) _tryAutoLogin();
   }
 
   Future<void> _tryAutoLogin() async {
@@ -65,7 +66,7 @@ class _LoginScreenState extends State<LoginScreen> {
       }
       if (!mounted) return;
       Navigator.of(context).pushReplacement(MaterialPageRoute(
-        builder: (_) => HomeScreen(router: router, storage: widget.storage),
+        builder: (_) => Shell(router: router, storage: widget.storage),
       ));
     } on RouterException catch (e) {
       // A saved password the router refused must not be retried automatically
@@ -91,108 +92,101 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.pal;
     return Scaffold(
-      body: LuxBackground(
-        child: SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
-            children: [
-              const SizedBox(height: 28),
-              const Center(child: RouterCoreLogo(size: 118)),
-              const SizedBox(height: 14),
-              const GoldText(
-                'Router Core',
-                align: TextAlign.center,
-                style: TextStyle(fontSize: 34, fontWeight: FontWeight.w800, letterSpacing: 0.5),
+      backgroundColor: p.bg,
+      body: ListView(
+        padding: EdgeInsets.zero,
+        children: [
+          Container(
+            color: p.header,
+            padding: EdgeInsets.fromLTRB(24, MediaQuery.of(context).padding.top + 20, 24, 0),
+            child: Column(children: [
+              Row(children: [
+                const RouterCoreLogo(size: 40),
+                const SizedBox(width: 10),
+                Text('Router Core',
+                    style: TextStyle(color: p.onHeader, fontSize: 22, fontWeight: FontWeight.w800)),
+              ]),
+              const SizedBox(height: 18),
+              Text('تحكم كامل في شبكتك',
+                  style: TextStyle(fontFamily: 'Amiri', color: p.onHeader, fontSize: 30, height: 1.3)),
+              const SizedBox(height: 4),
+              Text('مين متصل، مين يفضل، وإمتى',
+                  style: TextStyle(color: p.onHeader.withValues(alpha: 0.75), fontSize: 14.5)),
+              const SizedBox(height: 8),
+              Image.asset('assets/images/hero_router.png', height: 170),
+            ]),
+          ),
+          Transform.translate(
+            offset: const Offset(0, -22),
+            child: Container(
+              decoration: BoxDecoration(
+                color: p.bg,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
               ),
-              const SizedBox(height: 6),
-              const Text(
-                'تحكم كامل في شبكتك: مين متصل، ومين يفضل',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: AppColors.muted, fontSize: 14.5),
-              ),
-              const SizedBox(height: 34),
-              TextField(
-                controller: _host,
-                keyboardType: TextInputType.url,
-                textDirection: TextDirection.ltr,
-                decoration: const InputDecoration(
-                  labelText: 'عنوان الراوتر',
-                  prefixIcon: Icon(Icons.lan_rounded),
+              padding: const EdgeInsets.fromLTRB(20, 24, 20, 10),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text('ادخل على الراوتر',
+                    style: TextStyle(fontFamily: 'Amiri', fontSize: 22, color: p.text)),
+                const SizedBox(height: 14),
+                TextField(
+                  controller: _host,
+                  keyboardType: TextInputType.url,
+                  textDirection: TextDirection.ltr,
+                  decoration: const InputDecoration(labelText: 'عنوان الراوتر', prefixIcon: Icon(Icons.lan_rounded)),
                 ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _user,
-                textDirection: TextDirection.ltr,
-                decoration: const InputDecoration(
-                  labelText: 'اسم المستخدم',
-                  prefixIcon: Icon(Icons.person_rounded),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _user,
+                  textDirection: TextDirection.ltr,
+                  decoration: const InputDecoration(labelText: 'اسم المستخدم', prefixIcon: Icon(Icons.person_rounded)),
                 ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _pass,
-                obscureText: !_showPass,
-                textDirection: TextDirection.ltr,
-                onSubmitted: (_) => _login(),
-                decoration: InputDecoration(
-                  labelText: 'باسورد الراوتر',
-                  prefixIcon: const Icon(Icons.lock_rounded),
-                  suffixIcon: IconButton(
-                    tooltip: _showPass ? 'إخفاء' : 'إظهار',
-                    icon: Icon(_showPass ? Icons.visibility_off_rounded : Icons.visibility_rounded),
-                    onPressed: () => setState(() => _showPass = !_showPass),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _pass,
+                  obscureText: !_showPass,
+                  textDirection: TextDirection.ltr,
+                  onSubmitted: (_) => _login(),
+                  decoration: InputDecoration(
+                    labelText: 'باسورد الراوتر',
+                    prefixIcon: const Icon(Icons.lock_rounded),
+                    suffixIcon: IconButton(
+                      tooltip: _showPass ? 'إخفاء' : 'إظهار',
+                      icon: Icon(_showPass ? Icons.visibility_off_rounded : Icons.visibility_rounded),
+                      onPressed: () => setState(() => _showPass = !_showPass),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 6),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                value: _remember,
-                onChanged: (v) => setState(() => _remember = v),
-                title: const Text('افتكر الباسورد', style: TextStyle(fontWeight: FontWeight.w700)),
-                subtitle: const Text('بيتحفظ مشفّر على الموبايل ده بس',
-                    style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
-              ),
-              if (_error != null) ...[
-                const SizedBox(height: 6),
-                GlassCard(
-                  margin: EdgeInsets.zero,
-                  borderColor: AppColors.danger.withValues(alpha: 0.45),
-                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const Icon(Icons.error_outline_rounded, color: AppColors.danger),
-                    const SizedBox(width: 10),
-                    Expanded(child: Text(_error!, style: const TextStyle(height: 1.5))),
-                  ]),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: _remember,
+                  onChanged: (v) => setState(() => _remember = v),
+                  title: const Text('افتكر الباسورد', style: TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: Text('بيتحفظ مشفّر على الجهاز ده بس', style: TextStyle(color: p.muted, fontSize: 12.5)),
                 ),
-              ],
-              const SizedBox(height: 20),
-              GoldButton(
-                label: 'دخول',
-                icon: Icons.login_rounded,
-                busy: _busy,
-                onPressed: () => _login(),
-              ),
-              const SizedBox(height: 12),
-              Center(
-                child: TextButton.icon(
-                  onPressed: () => Navigator.of(context)
-                      .push(MaterialPageRoute(builder: (_) => const DiagnosticsScreen())),
-                  icon: const Icon(Icons.bug_report_outlined, size: 18, color: AppColors.muted),
-                  label: const Text('سجل التشخيص', style: TextStyle(color: AppColors.muted)),
+                if (_error != null) ErrorBox(_error!),
+                const SizedBox(height: 12),
+                PrimaryButton(label: 'دخول', icon: Icons.login_rounded, busy: _busy, onPressed: () => _login()),
+                const SizedBox(height: 8),
+                Center(
+                  child: TextButton.icon(
+                    onPressed: () =>
+                        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DiagnosticsScreen())),
+                    icon: Icon(Icons.bug_report_outlined, size: 18, color: p.muted),
+                    label: Text('سجل التشخيص', style: TextStyle(color: p.muted)),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                'مدعوم: ZLT S50 (اتصالات). الراوتر بيقفل الدخول بعد 3 محاولات غلط، '
-                'وبيسمح بجلسة واحدة بس، فاقفل صفحة الراوتر من أي متصفح قبل ما تدخل.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: AppColors.muted.withValues(alpha: 0.8), fontSize: 11.5, height: 1.6),
-              ),
-            ],
+                Text(
+                  'مدعوم: ZLT S50 (اتصالات). الراوتر بيقفل الدخول بعد 3 محاولات غلط، '
+                  'وبيسمح بجلسة واحدة بس، فاقفل صفحة الراوتر من أي متصفح قبل ما تدخل.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: p.muted, fontSize: 11.5, height: 1.6),
+                ),
+              ]),
+            ),
           ),
-        ),
+        ],
       ),
     );
   }

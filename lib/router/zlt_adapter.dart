@@ -25,6 +25,8 @@ class ZltAdapter extends RouterAdapter {
   static const _cmdUssd = 350;
   static const _cmdSms = 12;
   static const _cmdReboot = 6;
+  static const _cmdWanInfo = 133;
+  static const _cmdSignal = 205;
   static const _maxRules = 32;
   static const _appTag = 'RC';
 
@@ -423,6 +425,38 @@ class ZltAdapter extends RouterAdapter {
     final keep = rules.where((r) => r['mac'] != m).toList();
     if (keep.length != rules.length) await _saveRules(keep);
     await _wifiAllow(m);
+  }
+
+  // ----------------------------------------------------- traffic/signal
+
+  static double _dbl(Object? v) => double.tryParse('${v ?? ''}') ?? 0;
+  static int? _intOrNull(Object? v) => int.tryParse('${v ?? ''}'.trim());
+
+  @override
+  Future<WanTraffic> traffic() async {
+    final d = await _send({'cmd': _cmdWanInfo});
+    return WanTraffic(
+      rxBytes: _dbl(d['wan_rx_bytes']),
+      txBytes: _dbl(d['wan_tx_bytes']),
+      uptimeSeconds: _int(d['uptime']),
+      wanIp: '${d['wan_ip'] ?? ''}',
+    );
+  }
+
+  @override
+  Future<SignalInfo> signal() async {
+    final d = await _send({'cmd': _cmdSignal});
+    return SignalInfo(
+      level: _int(d['signal_lvl']),
+      rsrp: _intOrNull(d['RSRP']),
+      sinr: _intOrNull(d['SINR']),
+      rsrq: _intOrNull(d['RSRQ']),
+      band: '${d['currentband'] ?? ''}',
+      networkType: '${d['network_type_str'] ?? ''}',
+      routerTime: '${d['systime'] ?? ''}',
+      flowDownMb: _dbl(d['flow_dl']),
+      flowUpMb: _dbl(d['flow_ul']),
+    );
   }
 
   // ------------------------------------------------------------- Wi-Fi

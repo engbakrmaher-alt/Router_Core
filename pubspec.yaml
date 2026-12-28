@@ -1,7 +1,7 @@
 name: router_control
 description: Router Core - see who is on your router and block or pause them.
 publish_to: 'none'
-version: 0.3.0+3
+version: 0.4.0+4
 
 environment:
   sdk: '>=3.4.0 <4.0.0'
@@ -16,6 +16,7 @@ dependencies:
   shared_preferences: ^2.3.2
   flutter_secure_storage: ^9.2.2
   qr_flutter: ^4.1.0
+  url_launcher: ^6.3.1
 
 dev_dependencies:
   flutter_test:
@@ -38,6 +39,10 @@ flutter:
           weight: 700
         - asset: assets/fonts/Tajawal-ExtraBold.ttf
           weight: 800
+    - family: Amiri
+      fonts:
+        - asset: assets/fonts/Amiri-Bold.ttf
+          weight: 700
 
 flutter_launcher_icons:
   android: true
@@ -46,3 +51,7 @@ flutter_launcher_icons:
   adaptive_icon_background: assets/icon/icon_bg.png
   adaptive_icon_foreground: assets/icon/icon_fg.png
   min_sdk_android: 21
+  windows:
+    generate: true
+    image_path: assets/icon/icon.png
+    icon_size: 256

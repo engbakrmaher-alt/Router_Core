@@ -6,16 +6,88 @@ import 'screens/login_screen.dart';
 import 'storage.dart';
 import 'ui.dart';
 
+/// Light / dark switch shared by the whole app.
+final themeMode = ValueNotifier<ThemeMode>(ThemeMode.light);
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
-    statusBarColor: Colors.transparent,
-    statusBarIconBrightness: Brightness.light,
-    systemNavigationBarColor: AppColors.bg,
-    systemNavigationBarIconBrightness: Brightness.light,
-  ));
   final storage = await AppStorage.open();
+  themeMode.value = storage.darkMode ? ThemeMode.dark : ThemeMode.light;
   runApp(RouterCoreApp(storage: storage));
+}
+
+ThemeData buildTheme(Palette p, Brightness b) {
+  final scheme = ColorScheme.fromSeed(seedColor: p.primary, brightness: b).copyWith(
+    surface: p.bg,
+    primary: p.primary,
+    onPrimary: Colors.white,
+    secondary: p.accent,
+    error: p.danger,
+  );
+  final base = ThemeData(useMaterial3: true, colorScheme: scheme, fontFamily: 'Tajawal', brightness: b);
+  return base.copyWith(
+    extensions: [p],
+    scaffoldBackgroundColor: p.bg,
+    textTheme: base.textTheme.apply(bodyColor: p.text, displayColor: p.text, fontFamily: 'Tajawal'),
+    appBarTheme: AppBarTheme(
+      backgroundColor: p.header,
+      foregroundColor: p.onHeader,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      centerTitle: false,
+      systemOverlayStyle: const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.dark,
+      ),
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: p.card,
+      labelStyle: TextStyle(color: p.muted),
+      prefixIconColor: p.primary,
+      suffixIconColor: p.muted,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: p.border)),
+      focusedBorder:
+          OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: p.primary, width: 1.5)),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+    ),
+    switchTheme: SwitchThemeData(
+      thumbColor: const WidgetStatePropertyAll(Colors.white),
+      trackColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected) ? p.accent : p.muted.withValues(alpha: 0.35)),
+      trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+    ),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: p.header,
+      contentTextStyle: const TextStyle(color: Colors.white, fontFamily: 'Tajawal'),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: p.card,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+    ),
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: p.card,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        backgroundColor: p.header,
+        foregroundColor: Colors.white,
+        textStyle: const TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.w700),
+      ),
+    ),
+    chipTheme: ChipThemeData(
+      backgroundColor: p.card,
+      selectedColor: p.accentSoft,
+      side: BorderSide(color: p.border),
+      labelStyle: TextStyle(color: p.text, fontFamily: 'Tajawal'),
+    ),
+    dividerColor: p.border,
+  );
 }
 
 class RouterCoreApp extends StatelessWidget {
@@ -24,89 +96,23 @@ class RouterCoreApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = ColorScheme.fromSeed(
-      seedColor: AppColors.gold,
-      brightness: Brightness.dark,
-    ).copyWith(
-      surface: AppColors.bg,
-      primary: AppColors.gold,
-      onPrimary: AppColors.bg,
-      secondary: AppColors.goldLight,
-      error: AppColors.danger,
-    );
-
-    final base = ThemeData(useMaterial3: true, colorScheme: scheme, fontFamily: 'Tajawal');
-
-    return MaterialApp(
-      title: 'Router Core',
-      debugShowCheckedModeBanner: false,
-      locale: const Locale('ar'),
-      supportedLocales: const [Locale('ar'), Locale('en')],
-      localizationsDelegates: const [
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
-      theme: base.copyWith(
-        scaffoldBackgroundColor: AppColors.bg,
-        textTheme: base.textTheme.apply(
-          bodyColor: AppColors.text,
-          displayColor: AppColors.text,
-          fontFamily: 'Tajawal',
-        ),
-        appBarTheme: const AppBarTheme(
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          scrolledUnderElevation: 0,
-          centerTitle: false,
-          foregroundColor: AppColors.text,
-        ),
-        inputDecorationTheme: InputDecorationTheme(
-          filled: true,
-          fillColor: AppColors.card,
-          labelStyle: const TextStyle(color: AppColors.muted),
-          prefixIconColor: AppColors.gold,
-          suffixIconColor: AppColors.muted,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(18),
-            borderSide: BorderSide(color: AppColors.gold.withValues(alpha: 0.18)),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(18),
-            borderSide: const BorderSide(color: AppColors.gold, width: 1.4),
-          ),
-        ),
-        switchTheme: SwitchThemeData(
-          thumbColor: WidgetStateProperty.resolveWith(
-              (s) => s.contains(WidgetState.selected) ? AppColors.bg : AppColors.muted),
-          trackColor: WidgetStateProperty.resolveWith((s) =>
-              s.contains(WidgetState.selected) ? AppColors.gold : AppColors.card),
-          trackOutlineColor: WidgetStateProperty.resolveWith((s) =>
-              s.contains(WidgetState.selected) ? AppColors.gold : AppColors.muted.withValues(alpha: 0.5)),
-        ),
-        snackBarTheme: SnackBarThemeData(
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: AppColors.cardHi,
-          contentTextStyle: const TextStyle(color: AppColors.text, fontFamily: 'Tajawal'),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: BorderSide(color: AppColors.gold.withValues(alpha: 0.25)),
-          ),
-        ),
-        dialogTheme: DialogThemeData(
-          backgroundColor: AppColors.cardHi,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        ),
-        tabBarTheme: const TabBarThemeData(
-          labelColor: AppColors.bg,
-          unselectedLabelColor: AppColors.muted,
-          dividerColor: Colors.transparent,
-          labelStyle: TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.w800),
-          unselectedLabelStyle: TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.w500),
-        ),
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: themeMode,
+      builder: (context, mode, _) => MaterialApp(
+        title: 'Router Core',
+        debugShowCheckedModeBanner: false,
+        locale: const Locale('ar'),
+        supportedLocales: const [Locale('ar'), Locale('en')],
+        localizationsDelegates: const [
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        themeMode: mode,
+        theme: buildTheme(Palette.light, Brightness.light),
+        darkTheme: buildTheme(Palette.dark, Brightness.dark),
+        home: LoginScreen(storage: storage),
       ),
-      home: LoginScreen(storage: storage),
     );
   }
 }

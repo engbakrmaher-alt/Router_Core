@@ -81,6 +81,45 @@ class AppStorage {
   Future<void> saveUssdShortcuts(Map<String, String> m) =>
       _prefs.setString('ussd', jsonEncode(m));
 
+  // ---- appearance and alerts
+  bool get darkMode => _prefs.getBool('dark') ?? false;
+  Future<void> setDarkMode(bool v) => _prefs.setBool('dark', v);
+  bool get newDeviceAlerts => _prefs.getBool('alerts') ?? true;
+  Future<void> setNewDeviceAlerts(bool v) => _prefs.setBool('alerts', v);
+
+  // ---- generic JSON helpers for lists of maps
+  List<Map<String, dynamic>> readList(String key) {
+    final raw = _prefs.getString(key);
+    if (raw == null) return [];
+    try {
+      final d = jsonDecode(raw);
+      if (d is List) return [for (final e in d) if (e is Map) Map<String, dynamic>.from(e)];
+    } catch (_) {}
+    return [];
+  }
+
+  Future<void> writeList(String key, List<Map<String, dynamic>> v) => _prefs.setString(key, jsonEncode(v));
+
+  Map<String, dynamic> readObject(String key) {
+    final raw = _prefs.getString(key);
+    if (raw == null) return {};
+    try {
+      final d = jsonDecode(raw);
+      if (d is Map) return Map<String, dynamic>.from(d);
+    } catch (_) {}
+    return {};
+  }
+
+  Future<void> writeObject(String key, Map<String, dynamic> v) => _prefs.setString(key, jsonEncode(v));
+
+  // ---- data plan
+  double get quotaGb => _prefs.getDouble('quotaGb') ?? 0;
+  int get billingDay => _prefs.getInt('billingDay') ?? 1;
+  Future<void> setPlan(double gb, int day) async {
+    await _prefs.setDouble('quotaGb', gb);
+    await _prefs.setInt('billingDay', day);
+  }
+
   Map<String, String> _readMap(String key) {
     final raw = _prefs.getString(key);
     if (raw == null) return {};

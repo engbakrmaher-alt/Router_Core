@@ -52,6 +52,41 @@ class RouterException implements Exception {
   String toString() => message;
 }
 
+class WanTraffic {
+  final double rxBytes; // total received since the router started
+  final double txBytes;
+  final int uptimeSeconds;
+  final String wanIp;
+  final DateTime at;
+
+  WanTraffic({required this.rxBytes, required this.txBytes, required this.uptimeSeconds, required this.wanIp})
+      : at = DateTime.now();
+}
+
+class SignalInfo {
+  final int level; // 0..5
+  final int? rsrp; // dBm, -80 good, -110 bad
+  final int? sinr; // dB, >13 good, <0 bad
+  final int? rsrq;
+  final String band;
+  final String networkType;
+  final String routerTime; // router clock, e.g. 2026-12-16 14:03:15
+  final double flowDownMb; // router's own cumulative counter
+  final double flowUpMb;
+
+  const SignalInfo({
+    this.flowDownMb = 0,
+    this.flowUpMb = 0,
+    required this.level,
+    this.rsrp,
+    this.sinr,
+    this.rsrq,
+    required this.band,
+    required this.networkType,
+    required this.routerTime,
+  });
+}
+
 class WifiSettings {
   final bool enabled;
   final String ssid;
@@ -70,6 +105,26 @@ class WifiSettings {
   });
 
   bool get isOpen => authType == '0';
+
+  /// Readable name for the security type the router reports.
+  String get securityName {
+    switch (authType) {
+      case '0':
+        return 'مفتوحة (من غير باسورد)';
+      case '1':
+        return 'WPA-PSK';
+      case '2':
+        return 'WPA2-PSK';
+      case '3':
+        return 'WPA/WPA2-PSK';
+      case '4':
+        return 'WPA3';
+      case '5':
+        return 'WPA2/WPA3';
+      default:
+        return 'WPA2';
+    }
+  }
 }
 
 class SmsMessage {
@@ -113,6 +168,8 @@ abstract class RouterAdapter {
   Future<void> unblock(String mac);
 
   // Optional features. Adapters that can't do one keep the default, which says so.
+  Future<WanTraffic> traffic() => _unsupported();
+  Future<SignalInfo> signal() => _unsupported();
   Future<WifiSettings> wifiSettings() => _unsupported();
   Future<void> saveWifiSettings(WifiSettings s) => _unsupported();
   Future<UssdReply> sendUssd(String code) => _unsupported();
