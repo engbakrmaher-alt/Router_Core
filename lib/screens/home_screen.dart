@@ -8,6 +8,8 @@ import '../storage.dart';
 import '../ui.dart';
 import 'diagnostics_screen.dart';
 import 'login_screen.dart';
+import 'tools_screen.dart';
+import '../session.dart';
 
 class HomeScreen extends StatefulWidget {
   final RouterAdapter router;
@@ -254,6 +256,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             GoldText('Router Core', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
           ]),
           actions: [
+            IconButton(
+              tooltip: 'الأدوات',
+              icon: const Icon(Icons.grid_view_rounded, color: AppColors.gold),
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => ToolsScreen(guard: SessionGuard(_r, _s)),
+              )),
+            ),
             IconButton(
               tooltip: 'تحديث',
               icon: const Icon(Icons.refresh_rounded, color: AppColors.gold),

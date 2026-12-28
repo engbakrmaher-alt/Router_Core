@@ -68,6 +68,19 @@ class AppStorage {
     await _prefs.setString('pauses', jsonEncode(m));
   }
 
+  // ---- USSD shortcuts (name -> code), seeded with common e& Egypt codes
+  static const defaultShortcuts = {
+    'باقات النت': '*566#',
+    'خدمات الخط والرصيد': '*3333#',
+    'تجديد الباقة': '*807#',
+  };
+
+  Map<String, String> get ussdShortcuts =>
+      _prefs.containsKey('ussd') ? _readMap('ussd') : Map.of(defaultShortcuts);
+
+  Future<void> saveUssdShortcuts(Map<String, String> m) =>
+      _prefs.setString('ussd', jsonEncode(m));
+
   Map<String, String> _readMap(String key) {
     final raw = _prefs.getString(key);
     if (raw == null) return {};

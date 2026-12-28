@@ -11,7 +11,7 @@ import 'router_adapter.dart';
 /// Adapter for the ZLT S50 4G router (e& / Etisalat Egypt, firmware 1.06.x).
 /// Protocol: POST JSON to /cgi-bin/http.cgi, each request has a numeric "cmd".
 /// Command numbers come from the router's own main.js (RequestCmd).
-class ZltAdapter implements RouterAdapter {
+class ZltAdapter extends RouterAdapter {
   static const _cmdLogin = 100;
   static const _cmdLogout = 101;
   static const _cmdSysStatus = 113;
@@ -20,6 +20,11 @@ class ZltAdapter implements RouterAdapter {
   static const _cmdMacFilter = 23;
   static const _cmdDefaultFilter = 28;
   static const _cmdApplyFilter = 20;
+  static const _cmdWifiConfig = 2;
+  static const _cmdWifiMacFilter = 278; // Wi-Fi level allow/deny list
+  static const _cmdUssd = 350;
+  static const _cmdSms = 12;
+  static const _cmdReboot = 6;
   static const _maxRules = 32;
   static const _appTag = 'RC';
 
@@ -282,10 +287,91 @@ class ZltAdapter implements RouterAdapter {
   @override
   Future<Set<String>> blockedMacs() async {
     final rules = await _rules();
-    return {
+    final result = {
       for (final r in rules)
         if (r['enableRule'] == true) r['mac'] as String,
     };
+    for (final band in _wifiBands) {
+      try {
+        final f = await _wifiFilter(band);
+        if (f.mode == 'deny') result.addAll(f.macs.map((e) => e['mac'] as String));
+      } on RouterException {
+        // a band that can't be read (e.g. 5 GHz switched off) is skipped
+      }
+    }
+    return result;
+  }
+
+  // ------------------------------------------------ Wi-Fi level MAC list
+  // subcmd "1" is 2.4 GHz and "0" is 5 GHz on this firmware.
+  static const _wifiBands = ['1', '0'];
+
+  Future<_WifiFilter> _wifiFilter(String band) async {
+    final d = await _send({'cmd': _cmdWifiMacFilter, 'subcmd': band});
+    final datas = d['datas'];
+    if (datas is! Map) return _WifiFilter('close', []);
+    final list = datas['maclist'];
+    return _WifiFilter(
+      '${datas['macfilter'] ?? 'close'}',
+      [
+        if (list is List)
+          for (final e in list)
+            if (e is Map) {'mac': '${e['mac'] ?? ''}'.toUpperCase(), 'remarks': '${e['remarks'] ?? ''}'},
+      ],
+    );
+  }
+
+  Future<void> _saveWifiFilter(String band, String mode, List<Map<String, dynamic>> macs) async {
+    final d = await _send({
+      'cmd': _cmdWifiMacFilter,
+      'method': 'POST',
+      'subcmd': band,
+      'success': true,
+      'datas': {'macfilter': mode, 'maclist': macs},
+    });
+    if (d['success'] != true) {
+      throw RouterException(RouterErrorKind.failed, 'حفظ قائمة الواي فاي فشل.');
+    }
+  }
+
+  /// Adds [mac] to the Wi-Fi deny list on every band that allows it.
+  /// Skips a band in "allow" (whitelist) mode, where adding would do the opposite.
+  Future<void> _wifiDeny(String mac) async {
+    for (final band in _wifiBands) {
+      final _WifiFilter f;
+      try {
+        f = await _wifiFilter(band);
+      } on RouterException {
+        continue;
+      }
+      if (f.mode == 'allow') continue;
+      if (f.mode == 'deny' && f.macs.any((e) => e['mac'] == mac)) continue;
+      final macs = <Map<String, dynamic>>[...f.macs, {'mac': mac, 'remarks': _appTag}];
+      try {
+        await _saveWifiFilter(band, 'deny', macs);
+      } on RouterException {
+        if (band == '1') rethrow; // 2.4 GHz must work; 5 GHz may be off
+      }
+    }
+  }
+
+  Future<void> _wifiAllow(String mac) async {
+    for (final band in _wifiBands) {
+      final _WifiFilter f;
+      try {
+        f = await _wifiFilter(band);
+      } on RouterException {
+        continue;
+      }
+      if (f.mode != 'deny' || !f.macs.any((e) => e['mac'] == mac)) continue;
+      final macs = f.macs.where((e) => e['mac'] != mac).toList();
+      try {
+        // An empty deny list is switched off, so nothing is left half-set
+        await _saveWifiFilter(band, macs.isEmpty ? 'close' : 'deny', macs);
+      } on RouterException {
+        if (band == '1') rethrow;
+      }
+    }
   }
 
   @override
@@ -325,6 +411,9 @@ class ZltAdapter implements RouterAdapter {
       }
     }
     if (added > 0) await _saveRules(rules);
+    // Second layer: drop the device from Wi-Fi too. The firewall rule alone did not
+    // stop internet on this router in testing.
+    await _wifiDeny(m);
   }
 
   @override
@@ -333,5 +422,140 @@ class ZltAdapter implements RouterAdapter {
     final rules = await _rules();
     final keep = rules.where((r) => r['mac'] != m).toList();
     if (keep.length != rules.length) await _saveRules(keep);
+    await _wifiAllow(m);
   }
+
+  // ------------------------------------------------------------- Wi-Fi
+
+  @override
+  Future<WifiSettings> wifiSettings() async {
+    final d = await _send({'cmd': _cmdWifiConfig, 'subcmd': 0});
+    String ssid = '${d['ssid'] ?? ''}';
+    try {
+      ssid = utf8.decode(base64.decode(ssid)); // the router stores the name in Base64
+    } catch (_) {}
+    return WifiSettings(
+      enabled: '${d['wifiOpen']}' == '1',
+      ssid: ssid,
+      password: '${d['key'] ?? ''}',
+      hidden: '${d['broadcast']}' != '1',
+      authType: '${d['authenticationType'] ?? '3'}',
+      cipher: '${d['cipherSuite'] ?? '2'}',
+    );
+  }
+
+  @override
+  Future<void> saveWifiSettings(WifiSettings w) async {
+    final d = await _send({
+      'cmd': _cmdWifiConfig,
+      'method': 'POST',
+      'subcmd': 0,
+      'wifiOpen': w.enabled ? '1' : '0',
+      'broadcast': w.hidden ? '0' : '1',
+      'ssid': base64.encode(utf8.encode(w.ssid)),
+      'cipherSuite': w.cipher,
+      'key': w.password,
+      'authenticationType': w.authType,
+    });
+    if ('${d['message']}' != '0' && d['success'] != true) {
+      throw RouterException(RouterErrorKind.failed, 'حفظ إعدادات الواي فاي فشل.');
+    }
+  }
+
+  // -------------------------------------------------------------- USSD
+
+  @override
+  Future<UssdReply> sendUssd(String code) async {
+    final sent = await _send({
+      'cmd': _cmdUssd,
+      'method': 'POST',
+      'subcmd': '0',
+      'ussd_code': code,
+    });
+    if ('${sent['message']}' == '507') {
+      throw RouterException(RouterErrorKind.failed, 'الشبكة مارديتش في الوقت. جرب تاني.');
+    }
+    if ('${sent['message']}' != '0') {
+      throw RouterException(RouterErrorKind.failed, 'الكود مااتبعتش. اتأكد إن الشريحة شغالة.');
+    }
+    // The network answers a few seconds later; ask a few times like the web page does.
+    for (var i = 0; i < 5; i++) {
+      await Future<void>.delayed(const Duration(seconds: 3));
+      final r = await _send({'cmd': _cmdUssd});
+      final msg = '${r['message'] ?? ''}';
+      if (msg == '506') {
+        throw RouterException(RouterErrorKind.failed, 'الكود ده مش شغال على الشريحة.');
+      }
+      if (msg.isEmpty || msg == 'null' || msg == '507' || msg == '0') continue;
+      return UssdReply(_decodeUssd(msg), '${r['need_reply']}' == '1');
+    }
+    throw RouterException(RouterErrorKind.failed, 'الشبكة مارديتش في الوقت. جرب تاني.');
+  }
+
+  @override
+  Future<void> cancelUssd() async {
+    await _send({'cmd': _cmdUssd, 'method': 'POST', 'subcmd': '1'});
+  }
+
+  /// The reply is UCS-2 written as 4-digit hex groups, e.g. "0627062A".
+  static String _decodeUssd(String hex) {
+    final clean = hex.replaceAll(RegExp(r'[^0-9A-Fa-f]'), '');
+    if (clean.length < 4 || clean.length % 4 != 0) return hex;
+    final units = <int>[];
+    for (var i = 0; i + 4 <= clean.length; i += 4) {
+      final v = int.parse(clean.substring(i, i + 4), radix: 16);
+      if (v == 0 || v == 9) continue; // the web page drops these too
+      units.add(v);
+    }
+    return String.fromCharCodes(units);
+  }
+
+  // --------------------------------------------------------------- SMS
+
+  @override
+  Future<List<SmsMessage>> smsInbox() async {
+    final d = await _send({'cmd': _cmdSms, 'page_num': 1, 'subcmd': 0});
+    final raw = '${d['sms_list'] ?? ''}';
+    final result = <SmsMessage>[];
+    for (final item in raw.split(',')) {
+      if (item.trim().isEmpty) continue;
+      final String line;
+      try {
+        line = utf8.decode(base64.decode(item.trim()), allowMalformed: true);
+      } catch (_) {
+        continue;
+      }
+      // "<id> <read> <sender> <date> <time> <text...>"; spaces in the sender are '$'
+      final parts = line.split(' ');
+      if (parts.length < 6) continue;
+      result.add(SmsMessage(
+        id: parts[0],
+        read: parts[1] == '1',
+        sender: parts[2].replaceAll(r'$', ' '),
+        date: '${parts[3]} ${parts[4]}',
+        text: parts.sublist(5).join(' ').trim(),
+      ));
+    }
+    result.sort((a, b) => b.date.compareTo(a.date));
+    return result;
+  }
+
+  // ------------------------------------------------------------ reboot
+
+  @override
+  Future<void> reboot() async {
+    try {
+      await _send({'cmd': _cmdReboot, 'method': 'POST', 'rebootType': 1});
+    } on RouterException catch (e) {
+      // The router may drop the connection while restarting; that is expected.
+      if (e.kind != RouterErrorKind.unreachable) rethrow;
+    }
+    _sessionId = '';
+  }
+}
+
+class _WifiFilter {
+  final String mode; // close | allow | deny
+  final List<Map<String, dynamic>> macs;
+  _WifiFilter(this.mode, this.macs);
 }

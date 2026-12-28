@@ -52,6 +52,49 @@ class RouterException implements Exception {
   String toString() => message;
 }
 
+class WifiSettings {
+  final bool enabled;
+  final String ssid;
+  final String password;
+  final bool hidden;
+  final String authType; // router value, kept as-is when saving
+  final String cipher; // router value, kept as-is when saving
+
+  const WifiSettings({
+    required this.enabled,
+    required this.ssid,
+    required this.password,
+    required this.hidden,
+    required this.authType,
+    required this.cipher,
+  });
+
+  bool get isOpen => authType == '0';
+}
+
+class SmsMessage {
+  final String id;
+  final bool read;
+  final String sender;
+  final String date; // as the router reports it, e.g. 2026/12/01 14:50:11
+  final String text;
+
+  const SmsMessage({
+    required this.id,
+    required this.read,
+    required this.sender,
+    required this.date,
+    required this.text,
+  });
+}
+
+class UssdReply {
+  final String text;
+  final bool needsReply; // the network is waiting for an answer (a menu)
+
+  const UssdReply(this.text, this.needsReply);
+}
+
 abstract class RouterAdapter {
   String get modelName;
   String get host;
@@ -68,6 +111,17 @@ abstract class RouterAdapter {
   Future<Set<String>> blockedMacs();
   Future<void> block(String mac);
   Future<void> unblock(String mac);
+
+  // Optional features. Adapters that can't do one keep the default, which says so.
+  Future<WifiSettings> wifiSettings() => _unsupported();
+  Future<void> saveWifiSettings(WifiSettings s) => _unsupported();
+  Future<UssdReply> sendUssd(String code) => _unsupported();
+  Future<void> cancelUssd() => _unsupported();
+  Future<List<SmsMessage>> smsInbox() => _unsupported();
+  Future<void> reboot() => _unsupported();
+
+  static Future<T> _unsupported<T>() =>
+      Future.error(RouterException(RouterErrorKind.unsupported, 'الراوتر ده مش بيدعم الميزة دي.'));
 }
 
 String normalizeMac(String value) {

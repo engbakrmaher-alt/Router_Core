@@ -61,7 +61,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp build/app/outputs/flutter-apk/app-release.apk RouterCore.apk
-          gh release create "v0.2.${{ github.run_number }}" RouterCore.apk \
-            --title "Router Core 0.2 (build ${{ github.run_number }})" \
+          gh release create "v0.3.${{ github.run_number }}" RouterCore.apk \
+            --title "Router Core 0.3 (build ${{ github.run_number }})" \
             --notes "نزّل RouterCore.apk وسطّبه على موبايلك." \
             --latest

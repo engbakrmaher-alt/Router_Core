@@ -1,7 +1,7 @@
 name: router_control
 description: Router Core - see who is on your router and block or pause them.
 publish_to: 'none'
-version: 0.2.0+2
+version: 0.3.0+3
 
 environment:
   sdk: '>=3.4.0 <4.0.0'
@@ -15,6 +15,7 @@ dependencies:
   crypto: ^3.0.5
   shared_preferences: ^2.3.2
   flutter_secure_storage: ^9.2.2
+  qr_flutter: ^4.1.0
 
 dev_dependencies:
   flutter_test:
