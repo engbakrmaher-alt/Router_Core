@@ -85,7 +85,7 @@ Future<bool?> confirmDialog(BuildContext context, String title, String body, {St
         FilledButton(
           style: danger ? FilledButton.styleFrom(backgroundColor: p.danger) : null,
           onPressed: () => Navigator.pop(c, true),
-          child: Text(ok),
+          child: Text(ok!),
         ),
       ],
     ),

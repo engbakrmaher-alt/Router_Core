@@ -164,7 +164,7 @@ class _LinePainter extends CustomPainter {
   final List<double> v; // 0..5
   final Color color;
   final Color grid;
-  const _LinePainter(this.v, this.color, this.grid);
+  _LinePainter(this.v, this.color, this.grid);
 
   @override
   void paint(Canvas canvas, Size size) {

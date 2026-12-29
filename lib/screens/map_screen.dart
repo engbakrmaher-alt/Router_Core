@@ -177,7 +177,7 @@ class _LinksPainter extends CustomPainter {
   final List<Color> colors;
   final List<bool> blocked;
   final Color ring;
-  const _LinksPainter({required this.center, required this.points, required this.colors, required this.blocked, required this.ring});
+  _LinksPainter({required this.center, required this.points, required this.colors, required this.blocked, required this.ring});
 
   @override
   void paint(Canvas canvas, Size size) {

@@ -33,16 +33,16 @@ class DashboardScreen extends StatelessWidget {
   List<_Tool> _tools(BuildContext context, AppState s) {
     final pro = Prefs.pro.value;
     return [
-      const _Tool(Icons.data_usage_rounded, L('استهلاك الباقة', 'Data usage'), () => _push(context, UsageScreen())),
-      const _Tool(Icons.wifi_rounded, L('إعدادات الواي فاي', 'Wi-Fi settings'), () => _push(context, WifiScreen(guard: s))),
-      const _Tool(Icons.speed_rounded, L('اختبار السرعة', 'Speed test'), () => _push(context, SpeedTestScreen())),
-      const _Tool(Icons.healing_rounded, L('تشخيص الأعطال', 'Troubleshoot'), () => _push(context, TroubleshootScreen())),
-      const _Tool(Icons.dialpad_rounded, L('الرصيد والباقات', 'Balance & bundles'), () => _push(context, UssdScreen(guard: s))),
-      const _Tool(Icons.public_off_rounded, L('حجب المواقع', 'Block sites'), () => _push(context, SitesScreen())),
+      _Tool(Icons.data_usage_rounded, L('استهلاك الباقة', 'Data usage'), () => _push(context, UsageScreen())),
+      _Tool(Icons.wifi_rounded, L('إعدادات الواي فاي', 'Wi-Fi settings'), () => _push(context, WifiScreen(guard: s))),
+      _Tool(Icons.speed_rounded, L('اختبار السرعة', 'Speed test'), () => _push(context, SpeedTestScreen())),
+      _Tool(Icons.healing_rounded, L('تشخيص الأعطال', 'Troubleshoot'), () => _push(context, TroubleshootScreen())),
+      _Tool(Icons.dialpad_rounded, L('الرصيد والباقات', 'Balance & bundles'), () => _push(context, UssdScreen(guard: s))),
+      _Tool(Icons.public_off_rounded, L('حجب المواقع', 'Block sites'), () => _push(context, SitesScreen())),
       if (pro) _Tool(Icons.sms_outlined, L('رسائل الشريحة', 'SIM messages'), () => _push(context, SmsScreen(guard: s))),
-      const _Tool(Icons.insights_rounded, L('التقرير الأسبوعي', 'Weekly report'), () => _push(context, ReportScreen())),
-      const _Tool(Icons.restart_alt_rounded, L('ريستارت الراوتر', 'Restart router'), () => _reboot(context, s)),
-      const _Tool(Icons.settings_outlined, L('الإعدادات', 'Settings'), () => _push(context, SettingsScreen())),
+      _Tool(Icons.insights_rounded, L('التقرير الأسبوعي', 'Weekly report'), () => _push(context, ReportScreen())),
+      _Tool(Icons.restart_alt_rounded, L('ريستارت الراوتر', 'Restart router'), () => _reboot(context, s)),
+      _Tool(Icons.settings_outlined, L('الإعدادات', 'Settings'), () => _push(context, SettingsScreen())),
     ];
   }
 
@@ -68,7 +68,7 @@ class DashboardScreen extends StatelessWidget {
       case 'tools':
         return Column(children: [
           SectionTitle(L('الأدوات', 'Tools')),
-          const _ToolsGrid(items: _tools(context, s)),
+          _ToolsGrid(items: _tools(context, s)),
         ]);
     }
     return SizedBox.shrink();
@@ -317,7 +317,7 @@ class _Tool {
   final IconData icon;
   final String label;
   final VoidCallback onTap;
-  const _Tool(this.icon, this.label, this.onTap);
+  _Tool(this.icon, this.label, this.onTap);
 }
 
 class _ToolsGrid extends StatelessWidget {

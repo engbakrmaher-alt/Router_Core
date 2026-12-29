@@ -67,7 +67,7 @@ class _Check {
   final String title;
   final bool? ok;
   final String detail;
-  const _Check(this.title, this.ok, this.detail);
+  _Check(this.title, this.ok, this.detail);
 }
 
 /// Step-by-step checks with a plain-language verdict and fix.

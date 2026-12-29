@@ -3,6 +3,8 @@
 /// means writing one new adapter file, nothing else.
 library;
 
+import '../l10n.dart';
+
 class ConnectedDevice {
   final String mac; // upper case, AA:BB:CC:DD:EE:FF
   final String ip;

@@ -683,5 +683,5 @@ class ZltAdapter extends RouterAdapter {
 class _WifiFilter {
   final String mode; // close | allow | deny
   final List<Map<String, dynamic>> macs;
-  const _WifiFilter(this.mode, this.macs);
+  _WifiFilter(this.mode, this.macs);
 }
