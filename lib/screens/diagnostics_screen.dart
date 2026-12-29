@@ -140,6 +140,21 @@ class _TroubleshootScreenState extends State<TroubleshootScreen> {
     add(_Check(tr('الحمل على الشبكة'), n <= 12,
         trf('{0} جهاز شغال دلوقتي{1}', [n, n > 12 ? tr('. كتر الأجهزة بيبطّأ النت، وقّف اللي مش محتاجه.') : ''])));
 
+    // 6. Stability: outages in the last week
+    final down = s.history.downtime(days: 7);
+    final count = s.history.outages.where((o) => o.start > DateTime.now().subtract(const Duration(days: 7)).millisecondsSinceEpoch).length;
+    add(_Check(L('استقرار النت (7 أيام)', 'Stability (7 days)'), count <= 3,
+        L('النت فصل $count مرة، إجمالي ${down.inMinutes} دقيقة${count > 3 ? '. لو بيتكرر: ريستارت يومي، وغيّر مكان الراوتر، أو كلّم الشركة.' : ''}',
+            'Internet dropped $count times, ${down.inMinutes} min in total${count > 3 ? '. If it keeps happening: daily restart, move the router, or call your provider.' : ''}')));
+
+    // 7. Router load
+    final sys = s.system;
+    if (sys?.cpuPercent != null) {
+      add(_Check(L('حمل الراوتر', 'Router load'), sys!.cpuPercent! < 85,
+          L('المعالج ${sys.cpuPercent!.toStringAsFixed(0)}%${sys.memUsedPercent != null ? '، الذاكرة ${sys.memUsedPercent!.toStringAsFixed(0)}%' : ''}',
+              'CPU ${sys.cpuPercent!.toStringAsFixed(0)}%${sys.memUsedPercent != null ? ', memory ${sys.memUsedPercent!.toStringAsFixed(0)}%' : ''}')));
+    }
+
     if (mounted) setState(() => _running = false);
   }
 

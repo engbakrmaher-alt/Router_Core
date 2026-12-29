@@ -31,6 +31,12 @@ class ZltAdapter extends RouterAdapter {
   static const _cmdTimedRestart = 263;
   static const _cmdSignal = 205;
   static const _cmdDeviceInfo = 207;
+  static const _cmdWifiAdv24 = 230;
+  static const _cmdWifiAdv5 = 231;
+  static const _cmdLanConfig = 3;
+  static const _cmdStaticLease = 115;
+  static const _cmdStations24 = 224;
+  static const _cmdStations5 = 225;
   static const _maxRules = 32;
   static const _appTag = 'RC';
 
@@ -498,6 +504,169 @@ class ZltAdapter extends RouterAdapter {
 
   static double _dbl(Object? v) => double.tryParse('${v ?? ''}') ?? 0;
   static int? _intOrNull(Object? v) => int.tryParse('${v ?? ''}'.trim());
+
+  @override
+  Set<Feature> get features => {
+        Feature.devices, Feature.block, Feature.wifi, Feature.radios, Feature.lan, Feature.leases,
+        Feature.urlFilter, Feature.timedRestart, Feature.ussd, Feature.sms, Feature.reboot, Feature.traffic,
+        Feature.signal, Feature.system, Feature.stations, Feature.wifi5g, Feature.configBackup,
+      };
+
+  // -------------------------------------------------- radios (2.4 / 5)
+
+  @override
+  Future<List<WifiRadio>> radios() async {
+    final out = <WifiRadio>[];
+    for (final (band, cmd) in [('2.4', _cmdWifiAdv24), ('5', _cmdWifiAdv5)]) {
+      try {
+        final d = await _send({'cmd': cmd, 'methods': 'GET'});
+        if (d['wifiOpen'] == null) continue;
+        out.add(WifiRadio(
+          band: band,
+          enabled: '${d['wifiOpen']}' == '1',
+          channel: _int(d['channel']),
+          bandwidth: '${d['bandWidth'] ?? ''}',
+          txPower: _int(d['txPower']),
+          connected: _int(d['connectNum']),
+          raw: Map<String, dynamic>.from(d),
+        ));
+      } on RouterException catch (e) {
+        if (e.kind == RouterErrorKind.notAuthorized) rethrow;
+      }
+    }
+    return out;
+  }
+
+  /// Sends back every field the router gave, with the changed ones replaced,
+  /// the same way the router's own page does.
+  @override
+  Future<void> saveRadio(WifiRadio r, {bool? enabled, int? channel, String? bandwidth, int? txPower}) async {
+    const keep = ['wifiOpen', 'wifiwmm', 'txPower', 'channel', 'countryCode', 'wifiWorkMode', 'bandWidth',
+      'maxNum', 'eliminateNum', 'connectNum', 'dfsSwitch', 'wifiPMF'];
+    final body = <String, dynamic>{
+      for (final k in keep)
+        if (r.raw[k] != null) k: '${r.raw[k]}',
+      'cmd': r.band == '5' ? _cmdWifiAdv5 : _cmdWifiAdv24,
+      'method': 'POST',
+    };
+    if (enabled != null) body['wifiOpen'] = enabled ? '1' : '0';
+    if (channel != null) body['channel'] = '$channel';
+    if (bandwidth != null) body['bandWidth'] = bandwidth;
+    if (txPower != null) body['txPower'] = '$txPower';
+    final d = await _send(body);
+    if (d['success'] != true && '${d['success']}' != 'True') {
+      throw RouterException(RouterErrorKind.failed, tr('الراوتر رفض إعدادات الواي فاي'));
+    }
+  }
+
+  // ------------------------------------------------------ LAN / DHCP
+
+  @override
+  Future<LanConfig> lanConfig() async {
+    final d = await _send({'cmd': _cmdLanConfig, 'methods': 'GET'});
+    return LanConfig(
+      lanIp: '${d['lanIp'] ?? ''}',
+      netMask: '${d['netMask'] ?? ''}',
+      dhcp: '${d['dhcpServer']}' == '1',
+      dns1: '${d['main_dns'] ?? ''}',
+      dns2: '${d['vice_dns'] ?? ''}',
+      start: '${d['ipBegin'] ?? ''}',
+      end: '${d['ipEnd'] ?? ''}',
+      leaseHours: int.tryParse('${d['expireTime'] ?? ''}'.replaceAll('h', '')) ?? 24,
+    );
+  }
+
+  /// The LAN address itself is never changed from the app: a wrong value
+  /// would cut every device off the router.
+  @override
+  Future<void> saveLanConfig(LanConfig c) async {
+    final body = <String, dynamic>{
+      'cmd': _cmdLanConfig,
+      'method': 'POST',
+      'lanIp': c.lanIp,
+      'netMask': c.netMask,
+      'dhcpServer': c.dhcp ? '1' : '0',
+    };
+    if (c.dhcp) {
+      body.addAll({'main_dns': c.dns1, 'vice_dns': c.dns2, 'ipBegin': c.start, 'ipEnd': c.end, 'expireTime': '${c.leaseHours}h'});
+    }
+    final d = await _send(body);
+    if ('${d['flag'] ?? '0'}' != '0') throw RouterException(RouterErrorKind.failed, tr('الراوتر رفض إعدادات الشبكة'));
+  }
+
+  @override
+  Future<List<StaticLease>> leases() async {
+    final d = await _send({'cmd': _cmdStaticLease});
+    return [
+      for (final e in (d['datas'] as List? ?? const []))
+        if (e is Map && e['ip'] != null && e['mac'] != null) StaticLease('${e['ip']}', tryMac('${e['mac']}') ?? '${e['mac']}')
+    ];
+  }
+
+  @override
+  Future<void> saveLeases(List<StaticLease> l) async {
+    final d = await _send({
+      'cmd': _cmdStaticLease,
+      'method': 'POST',
+      'success': true,
+      'datas': [for (final x in l) {'ip': x.ip, 'mac': x.mac}],
+    });
+    if (d['success'] != true && '${d['success']}' != 'True') {
+      throw RouterException(RouterErrorKind.failed, tr('الراوتر رفض الحجز'));
+    }
+  }
+
+  /// Station lists per band. The exact fields differ by firmware, so any
+  /// list of entries with a MAC is read and the usual names are tried.
+  @override
+  Future<List<StationInfo>> stations() async {
+    final out = <StationInfo>[];
+    int? pick(Map e, List<String> keys) {
+      for (final k in e.keys) {
+        final lk = '$k'.toLowerCase();
+        if (keys.any(lk.contains)) {
+          final v = int.tryParse(RegExp(r'-?\d+').firstMatch('${e[k]}')?.group(0) ?? '');
+          if (v != null) return v;
+        }
+      }
+      return null;
+    }
+
+    for (final (band, cmd) in [('2.4', _cmdStations24), ('5', _cmdStations5)]) {
+      try {
+        final d = await _send({'cmd': cmd});
+        for (final v in d.values) {
+          final list = v is List ? v : (v is String && v.startsWith('[') ? _tryJsonList(v) : null);
+          if (list == null) continue;
+          for (final e in list) {
+            if (e is! Map) continue;
+            final macKey = e.keys.firstWhere((k) => '$k'.toLowerCase().contains('mac'), orElse: () => '');
+            final mac = tryMac('${e[macKey] ?? ''}');
+            if (mac == null) continue;
+            out.add(StationInfo(
+              mac: mac,
+              band: band,
+              rssi: pick(e, ['rssi', 'signal']),
+              rateMbps: pick(e, ['rate', 'speed']),
+              connectedSeconds: pick(e, ['time', 'online', 'duration']),
+            ));
+          }
+        }
+      } on RouterException catch (e) {
+        if (e.kind == RouterErrorKind.notAuthorized) rethrow;
+      }
+    }
+    return out;
+  }
+
+  static List? _tryJsonList(String v) {
+    try {
+      final j = jsonDecode(v);
+      return j is List ? j : null;
+    } catch (_) {
+      return null;
+    }
+  }
 
   static int? _kb(Object? v) => int.tryParse(RegExp(r'\d+').firstMatch('${v ?? ''}')?.group(0) ?? '');
 

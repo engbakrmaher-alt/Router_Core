@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
@@ -19,6 +20,7 @@ class Profile {
   List<String> macs;
   List<Schedule> schedules;
   bool paused;
+  int dailyMinutes; // 0 = no limit
 
   Profile({
     required this.id,
@@ -27,6 +29,7 @@ class Profile {
     List<String>? macs,
     List<Schedule>? schedules,
     this.paused = false,
+    this.dailyMinutes = 0,
   })  : macs = macs ?? [],
         schedules = schedules ?? [];
 
@@ -37,6 +40,7 @@ class Profile {
         'macs': macs,
         'schedules': [for (final s in schedules) s.toJson()],
         'paused': paused,
+        'dailyMinutes': dailyMinutes,
       };
 
   static Profile fromJson(Map<String, dynamic> j) => Profile(
@@ -49,6 +53,7 @@ class Profile {
             if (s is Map) Schedule.fromJson(Map<String, dynamic>.from(s))
         ],
         paused: j['paused'] == true,
+        dailyMinutes: (j['dailyMinutes'] as num?)?.toInt() ?? 0,
       );
 }
 
@@ -124,6 +129,10 @@ class AppState extends ChangeNotifier {
 
   // ---- data
   RouterStatus? status;
+  Map<String, StationInfo> stations = {};
+  Set<String> get favorites => {for (final e in (storage.readObject('favs')['macs'] as List? ?? const [])) '$e'};
+  Map<String, int> get customIcons =>
+      {for (final e in storage.readObject('icons').entries) e.key: (e.value as num).toInt()};
   SystemInfo? system;
   bool? internetOk; // null = not checked yet
   DateTime? internetCheckedAt;
@@ -229,6 +238,12 @@ class AppState extends ChangeNotifier {
         try {
           system = await router.systemInfo();
         } catch (_) {}
+        if (router.supports(Feature.stations)) {
+          try {
+            stations = {for (final st in await router.stations()) st.mac: st};
+          } catch (_) {}
+        }
+        await _autoRules(list);
         await _enforceSchedules();
       });
       _afterRefresh();
@@ -253,8 +268,17 @@ class AppState extends ChangeNotifier {
     } catch (_) {
       ok = false;
     }
-    if (internetOk == true && !ok) addEvent('info', tr('النت فصل'));
-    if (internetOk == false && ok) addEvent('info', tr('النت رجع'));
+    if (internetOk == true && !ok) {
+      addEvent('outage', tr('النت فصل'));
+      history.outageStart();
+      if (notifyOn('outage')) Notifier.show(L('النت فصل', 'Internet down'), L('الراوتر شغال بس مفيش نت', 'The router is up but there is no internet'));
+    }
+    if (internetOk == false && ok) {
+      history.outageEnd();
+      final o = history.outages.isEmpty ? null : history.outages.last;
+      addEvent('outage', o == null ? tr('النت رجع') : L('النت رجع بعد ${o.length.inMinutes} دقيقة', 'Internet back after ${o.length.inMinutes} min'));
+    }
+    if (internetOk == null && !ok) history.outageStart();
     internetOk = ok;
     internetCheckedAt = DateTime.now();
     _notify();
@@ -301,7 +325,7 @@ class AppState extends ChangeNotifier {
     for (final d in fresh) {
       if (seen.contains(d.mac)) continue; // already announced this run
       addEvent('new', trf('جهاز جديد اتصل: {0} ({1})', [nameOf(d.mac, d.hostname), d.ip]));
-      if (storage.newDeviceAlerts) {
+      if (storage.newDeviceAlerts && notifyOn('newDevice')) {
         final msg = trf('جهاز جديد اتصل بالشبكة: {0} ({1})', [nameOf(d.mac, d.hostname), d.ip]);
         onAlert(msg);
         Notifier.show(tr('جهاز جديد على الشبكة'), msg);
@@ -418,19 +442,38 @@ class AppState extends ChangeNotifier {
     final now = DateTime.now();
     final out = <String>{};
     for (final p in profiles) {
-      if (p.paused || p.schedules.any((s) => s.activeAt(now))) out.addAll(p.macs);
+      if (p.paused || p.schedules.any((s) => s.activeAt(now)) || overQuota(p)) out.addAll(p.macs);
     }
     return out;
   }
 
   String? activeRuleFor(Profile p) {
     if (p.paused) return tr('موقوف يدوي');
+    if (overQuota(p)) return L('خلص وقته النهارده', 'Daily time used up');
     final now = DateTime.now();
     for (final s in p.schedules) {
       if (s.activeAt(now)) return s.name;
     }
     return null;
   }
+
+  /// Minutes the profile's devices were online today (the longest device).
+  int minutesToday(Profile p) {
+    final start = DateTime.now();
+    final from = DateTime(start.year, start.month, start.day).millisecondsSinceEpoch;
+    var best = 0;
+    for (final mac in p.macs) {
+      var ms = 0;
+      for (final se in history.sessions) {
+        if (se.mac != mac || se.end < from) continue;
+        ms += se.end - (se.start < from ? from : se.start);
+      }
+      if (ms > best) best = ms;
+    }
+    return best ~/ 60000;
+  }
+
+  bool overQuota(Profile p) => p.dailyMinutes > 0 && minutesToday(p) >= p.dailyMinutes;
 
   /// Blocks what the schedules want off and gives back only what the
   /// schedules themselves took, never a device the user blocked by hand.
@@ -533,6 +576,9 @@ class AppState extends ChangeNotifier {
 
   void _afterRefresh() {
     if (error != null) return;
+    history.addUsage(usedBytes);
+    _anomaly();
+    unawaited(_watchConfig());
     history.record(
       online: online.map((d) => d.mac).toSet(),
       signalLevel: status?.signalLevel ?? signal?.level,
@@ -562,11 +608,169 @@ class AppState extends ChangeNotifier {
       storage.writeObject('usageAlert', {'period': period, 'level': level});
       final msg = level == 100 ? tr('الباقة خلصت حسب عدّاد التطبيق') : trf('استهلكت 80% من الباقة ({0})', [fmtBytesShort(usedBytes)]);
       addEvent('info', msg);
-      Notifier.show(tr('استهلاك الباقة'), msg, channel: 'usage');
+      if (notifyOn('usage')) Notifier.show(tr('استهلاك الباقة'), msg, channel: 'usage');
       remote.notify(msg);
       onAlert(msg);
     }
   }
 
   static String fmtBytesShort(double b) => trf('{0} جيجا', [(b / (1024 * 1024 * 1024)).toStringAsFixed(1)]);
+
+  // ------------------------------------------------ device extras
+
+  Future<void> toggleFavorite(String mac) async {
+    final f = favorites;
+    f.contains(mac) ? f.remove(mac) : f.add(mac);
+    await storage.writeObject('favs', {'macs': f.toList()});
+    _notify();
+  }
+
+  Future<void> setIcon(String mac, int? index) async {
+    final m = storage.readObject('icons');
+    index == null ? m.remove(mac) : m[mac] = index;
+    await storage.writeObject('icons', m);
+    _notify();
+  }
+
+  /// Known devices that are not connected now, with when they were last seen.
+  List<(String mac, DateTime lastSeen)> get offlineKnown {
+    final online = devices.map((d) => d.mac).toSet();
+    final last = <String, int>{};
+    for (final se in history.sessions) {
+      if (online.contains(se.mac)) continue;
+      if ((last[se.mac] ?? 0) < se.end) last[se.mac] = se.end;
+    }
+    final out = [for (final e in last.entries) (e.key, DateTime.fromMillisecondsSinceEpoch(e.value))];
+    out.sort((a, b) => b.$2.compareTo(a.$2));
+    return out;
+  }
+
+  /// How long the device has been connected in its current session.
+  Duration? connectedFor(String mac) {
+    final st = stations[mac]?.connectedSeconds;
+    if (st != null && st > 0) return Duration(seconds: st);
+    final se = history.sessions.lastWhere((x) => x.mac == mac, orElse: () => Session('', 0, 0));
+    if (se.mac != mac) return null;
+    return Duration(milliseconds: se.end - se.start);
+  }
+
+  // ------------------------------------------------ notifications
+
+  static const notifyTypes = ['newDevice', 'usage', 'outage', 'configChange', 'schedule', 'anomaly'];
+  bool notifyOn(String type) => storage.readObject('notif')[type] != false;
+  Future<void> setNotify(String type, bool on) async {
+    final m = storage.readObject('notif')..[type] = on;
+    await storage.writeObject('notif', m);
+    _notify();
+  }
+
+  // ------------------------------------------------ limits & forecast
+
+  double get dailyLimitGb => (storage.readObject('limits')['daily'] as num?)?.toDouble() ?? 0;
+  Future<void> setDailyLimit(double gb) async {
+    final m = storage.readObject('limits')..['daily'] = gb;
+    await storage.writeObject('limits', m);
+    _notify();
+  }
+
+  double get averageDaily => history.averageDaily(days: 7);
+
+  /// Date the plan runs out at the current daily average (null = unknown).
+  DateTime? get depletionDate {
+    final rem = remainingBytes;
+    final avg = averageDaily > 0 ? averageDaily : (usedBytes / math.max(1, DateTime.now().difference(periodStart).inDays + 1));
+    if (rem == null || avg <= 0) return null;
+    return DateTime.now().add(Duration(minutes: (rem / avg * 24 * 60).round()));
+  }
+
+  /// Daily amount that would make the plan last until renewal.
+  double? get suggestedDaily {
+    final rem = remainingBytes;
+    if (rem == null) return null;
+    return rem / math.max(1, daysToRenewal);
+  }
+
+  void _anomaly() {
+    final today = usedToday;
+    final avg = averageDaily;
+    final o = storage.readObject('anomaly');
+    final day = History.dayKey(DateTime.now());
+    final limit = dailyLimitGb * 1024 * 1024 * 1024;
+    if (limit > 0 && today >= limit && o['limitDay'] != day) {
+      storage.writeObject('anomaly', {...o, 'limitDay': day});
+      final msg = L('عديت الحد اليومي (${AppState.fmtBytesShort(today)})', 'Daily limit reached (${AppState.fmtBytesShort(today)})');
+      addEvent('info', msg);
+      if (notifyOn('usage')) Notifier.show(L('الحد اليومي', 'Daily limit'), msg, channel: 'usage');
+    }
+    if (avg > 0 && today > avg * 2.5 && today > 500 * 1024 * 1024 && o['day'] != day) {
+      storage.writeObject('anomaly', {...storage.readObject('anomaly'), 'day': day});
+      final msg = L('استهلاك النهارده أعلى من العادي بكتير (${AppState.fmtBytesShort(today)} مقابل متوسط ${AppState.fmtBytesShort(avg)})',
+          'Today\'s usage is far above normal (${AppState.fmtBytesShort(today)} vs ${AppState.fmtBytesShort(avg)} average)');
+      addEvent('info', msg);
+      if (notifyOn('anomaly')) Notifier.show(L('استهلاك غير عادي', 'Unusual usage'), msg, channel: 'usage');
+    }
+  }
+
+  // ------------------------------------------------ automatic rules
+
+  bool get autoBlockUnknown => storage.readObject('rules')['blockUnknown'] == true;
+  Future<void> setAutoBlockUnknown(bool v) async {
+    await storage.writeObject('rules', {...storage.readObject('rules'), 'blockUnknown': v});
+    _notify();
+  }
+
+  Future<void> _autoRules(List<ConnectedDevice> list) async {
+    if (!autoBlockUnknown) return;
+    for (final d in list) {
+      if (!isNew(d.mac) || blocked.contains(d.mac) || isMine(d)) continue;
+      try {
+        await router.block(d.mac);
+        blocked = {...blocked, d.mac};
+        addEvent('block', L('قاعدة تلقائية حظرت جهاز غريب: ${nameOf(d.mac, d.hostname)}', 'Auto rule blocked an unknown device: ${nameOf(d.mac, d.hostname)}'));
+      } catch (_) {}
+    }
+  }
+
+  // ------------------------------------------------ router change monitor
+
+  DateTime _lastConfigCheck = DateTime(2000);
+
+  /// Every 10 minutes compares Wi-Fi and filter settings with the last
+  /// snapshot; a change the app didn't make is reported.
+  Future<void> _watchConfig() async {
+    if (DateTime.now().difference(_lastConfigCheck).inMinutes < 10) return;
+    _lastConfigCheck = DateTime.now();
+    final snap = <String, dynamic>{};
+    try {
+      final w = await router.wifiSettings();
+      snap['wifi'] = '${w.ssid}|${w.authType}|${w.hidden}|${w.enabled}|${w.password.hashCode}';
+    } catch (_) {}
+    try {
+      final u = await router.urlRules();
+      snap['url'] = (u.map((r) => r.url).toList()..sort()).join(',');
+    } catch (_) {}
+    if (snap.isEmpty) return;
+    final old = storage.readObject('cfgSnap');
+    if (old.isNotEmpty && storage.readObject('cfgSelf')['until'] is num &&
+        DateTime.now().millisecondsSinceEpoch < (storage.readObject('cfgSelf')['until'] as num)) {
+      await storage.writeObject('cfgSnap', snap);
+      return;
+    }
+    final changed = [
+      if (old['wifi'] != null && old['wifi'] != snap['wifi']) L('إعدادات الواي فاي', 'Wi-Fi settings'),
+      if (old['url'] != null && old['url'] != snap['url']) L('قايمة المواقع المحجوبة', 'blocked sites list'),
+    ];
+    await storage.writeObject('cfgSnap', snap);
+    if (changed.isEmpty) return;
+    final msg = L('حد غيّر ${changed.join(' و')} في الراوتر من بره التطبيق', 'Someone changed ${changed.join(' and ')} on the router outside the app');
+    addEvent('config', msg);
+    if (notifyOn('configChange')) Notifier.show(L('تغيير في إعدادات الراوتر', 'Router settings changed'), msg);
+    remote.notify(msg);
+  }
+
+  /// Call before the app itself changes router settings, so the monitor
+  /// doesn't report our own change.
+  void markSelfChange() {
+    storage.writeObject('cfgSelf', {'until': DateTime.now().add(const Duration(minutes: 15)).millisecondsSinceEpoch});
+  }
 }

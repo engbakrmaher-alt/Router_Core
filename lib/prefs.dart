@@ -11,6 +11,9 @@ class Prefs {
   static final themeId = ValueNotifier<String>('forest');
   static final pro = ValueNotifier<bool>(false);
   static final railExpanded = ValueNotifier<bool>(true);
+  static final privacy = ValueNotifier<bool>(false);
+  static final demo = ValueNotifier<bool>(false);
+  static bool onboarded = false;
 
   static late AppStorage _s;
 
@@ -26,6 +29,8 @@ class Prefs {
     appLang.value = m['lang'] == 'en' ? 'en' : 'ar';
     pro.value = m['pro'] == true;
     railExpanded.value = m['rail'] != false;
+    privacy.value = m['privacy'] == true;
+    onboarded = m['onboarded'] == true;
   }
 
   static Future<void> save() => _s.writeObject('appearance', {
@@ -34,6 +39,8 @@ class Prefs {
         'lang': appLang.value,
         'pro': pro.value,
         'rail': railExpanded.value,
+        'privacy': privacy.value,
+        'onboarded': onboarded,
       });
 
   // ---- home layout: order of sections and which are hidden

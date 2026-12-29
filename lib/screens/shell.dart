@@ -12,6 +12,7 @@ import 'dashboard_screen.dart';
 import 'destinations.dart';
 import 'devices_screen.dart';
 import 'family_screen.dart';
+import 'help_screen.dart';
 import 'login_screen.dart';
 import 'map_screen.dart';
 import 'security_screen.dart';
@@ -51,6 +52,11 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       )),
     )..start();
     _checkUpdateQuietly();
+    if (!Prefs.onboarded) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) Navigator.of(context).push(MaterialPageRoute(builder: (_) => const GuideScreen(firstRun: true)));
+      });
+    }
   }
 
   Future<void> _checkUpdateQuietly() async {
@@ -114,12 +120,36 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
         child: Scaffold(
           key: _scaffold,
           drawer: wide ? null : Drawer(backgroundColor: p.card, child: SideMenu(selected: _tab, onTab: _go, inDrawer: true)),
-          body: wide
+          body: Column(children: [
+            if (Prefs.demo.value)
+              Material(
+                color: p.warning,
+                child: SafeArea(
+                  bottom: false,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    child: Row(children: [
+                      const Icon(Icons.science_rounded, size: 18, color: Colors.black),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text(L('وضع تجريبي: البيانات دي مش حقيقية', 'Demo mode: this data is not real'), style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w700))),
+                      TextButton(
+                        onPressed: () {
+                          Prefs.demo.value = false;
+                          Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => LoginScreen(storage: widget.storage, autoLogin: false)));
+                        },
+                        child: Text(L('خروج', 'Exit'), style: const TextStyle(color: Colors.black)),
+                      ),
+                    ]),
+                  ),
+                ),
+              ),
+            Expanded(child: wide
               ? Row(children: [
                   SideMenu(selected: _tab, onTab: _go),
                   Expanded(child: IndexedStack(index: _tab, children: pages)),
                 ])
-              : IndexedStack(index: _tab, children: pages),
+              : IndexedStack(index: _tab, children: pages)),
+          ]),
           bottomNavigationBar: wide
               ? null
               : NavigationBarTheme(

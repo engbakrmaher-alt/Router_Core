@@ -11,6 +11,7 @@ import '../prefs.dart';
 import '../services/updater.dart';
 import '../ui.dart';
 import 'common.dart';
+import '../services/router_backup.dart';
 import 'diagnostics_screen.dart';
 import 'home_layout_screen.dart';
 import 'lock_screen.dart';
@@ -87,6 +88,70 @@ class _SettingsScreenState extends State<SettingsScreen> {
       await AppLock.disable();
     }
     setState(() => _lockOn = on);
+  }
+
+  Widget _switchRow(BuildContext context, IconData icon, String title, String sub, bool v, ValueChanged<bool> on) {
+    final p = context.pal;
+    return Row(children: [
+      IconTile(icon, color: p.primary),
+      const SizedBox(width: 12),
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(title, style: TextStyle(fontWeight: FontWeight.w800, color: p.text)),
+          Text(sub, style: TextStyle(color: p.muted, fontSize: 12.5)),
+        ]),
+      ),
+      Switch(value: v, onChanged: on),
+    ]);
+  }
+
+  Future<void> _restoreRouter(BuildContext context) async {
+    final s = AppScope.read(context);
+    Map<String, dynamic>? j;
+    try {
+      j = await RouterBackup.pick();
+    } catch (e) {
+      if (context.mounted) snack(context, '$e', error: true);
+      return;
+    }
+    if (j == null || !context.mounted) return;
+    final names = {
+      'urls': L('المواقع المحجوبة', 'Blocked sites'),
+      'leases': L('العناوين الثابتة', 'Fixed IPs'),
+      'restart': L('الريستارت التلقائي', 'Scheduled restart'),
+      'blocked': L('الأجهزة المحظورة', 'Blocked devices'),
+      'wifi': L('الواي فاي (اسم وباسورد)', 'Wi-Fi (name & password)'),
+    };
+    final avail = {for (final k in names.keys) if (j[k] != null) k};
+    final picked = {...avail}..remove('wifi');
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => StatefulBuilder(
+        builder: (d, set) => AlertDialog(
+          title: Text(L('ترجّع إيه؟', 'Restore what?')),
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(L('من ${j!['model']} • ${'${j['saved']}'.split('T').first}', 'From ${j['model']} • ${'${j['saved']}'.split('T').first}')),
+            for (final k in avail)
+              CheckboxListTile(
+                value: picked.contains(k),
+                title: Text(names[k]!),
+                onChanged: (v) => set(() => v == true ? picked.add(k) : picked.remove(k)),
+              ),
+          ]),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(d, false), child: Text(L('إلغاء', 'Cancel'))),
+            FilledButton(onPressed: () => Navigator.pop(d, true), child: Text(L('رجّع', 'Restore'))),
+          ],
+        ),
+      ),
+    );
+    if (ok != true || picked.isEmpty || !context.mounted) return;
+    try {
+      final done = await RouterBackup.restore(s, j, picked);
+      if (context.mounted) snack(context, L('اترجع: ${done.join('، ')}', 'Restored: ${done.join(', ')}'));
+    } catch (e) {
+      if (context.mounted) snack(context, '$e', error: true);
+    }
   }
 
   Future<void> _backup() async {
@@ -189,6 +254,85 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ]),
         ),
         SectionTitle(tr('الحماية والبيانات')),
+        AppCard(
+          child: Column(children: [
+            _switchRow(context, Icons.visibility_off_rounded, L('إخفاء البيانات الحساسة', 'Hide sensitive data'),
+                L('يخفي أجزاء من الـ MAC والـ IP في الشاشات', 'Masks parts of MAC and IP addresses on screen'), Prefs.privacy.value, (v) {
+              Prefs.privacy.value = v;
+              Prefs.save();
+              rebuildAll(context);
+              setState(() {});
+            }),
+            Divider(color: p.border),
+            _switchRow(context, Icons.gpp_bad_rounded, L('احظر أي جهاز غريب تلقائياً', 'Auto-block unknown devices'),
+                L('أي جهاز جديد يدخل يتقطع عنه النت لحد ما توافق عليه. خلي بالك لو الراوتر مشترك.', 'Any new device is cut off until you approve it. Careful on a shared router.'),
+                s.autoBlockUnknown, (v) async {
+              if (v &&
+                  await confirmDialog(context, L('تأكيد', 'Confirm'),
+                          L('أي ضيف أو جهاز جديد مش هيشتغل عليه النت لحد ما تفتحه بنفسك. متأكد؟', 'Guests and new devices will have no internet until you allow them. Sure?'),
+                          danger: true) !=
+                      true) {
+                return;
+              }
+              await s.setAutoBlockUnknown(v);
+              setState(() {});
+            }),
+          ]),
+        ),
+        AppCard(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(L('أنواع التنبيهات', 'Alert types'), style: TextStyle(fontWeight: FontWeight.w800, color: p.text)),
+            for (final (t, label) in [
+              ('newDevice', L('جهاز جديد اتصل', 'New device joined')),
+              ('usage', L('الباقة والحد اليومي', 'Plan & daily limit')),
+              ('anomaly', L('استهلاك غير عادي', 'Unusual usage')),
+              ('outage', L('النت فصل', 'Internet down')),
+              ('configChange', L('حد غيّر إعدادات الراوتر', 'Router settings changed')),
+            ])
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                title: Text(label, style: TextStyle(color: p.text)),
+                value: s.notifyOn(t),
+                onChanged: (v) => s.setNotify(t, v),
+              ),
+          ]),
+        ),
+        AppCard(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              IconTile(Icons.settings_backup_restore_rounded, color: p.primary),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(L('نسخة من إعدادات الراوتر', 'Router settings backup'), style: TextStyle(fontWeight: FontWeight.w800, color: p.text)),
+                  Text(L('الواي فاي، المواقع المحجوبة، العناوين الثابتة، الريستارت والمحظورين. الملف فيه باسورد الواي فاي، احفظه في مكان آمن.',
+                          'Wi-Fi, blocked sites, fixed IPs, restart and blocked devices. The file contains the Wi-Fi password; keep it safe.'),
+                      style: TextStyle(color: p.muted, fontSize: 12.5)),
+                ]),
+              ),
+            ]),
+            const SizedBox(height: 10),
+            Row(children: [
+              Expanded(
+                child: PrimaryButton(
+                  outlined: true,
+                  label: L('احفظ', 'Save'),
+                  icon: Icons.save_alt_rounded,
+                  onPressed: () async {
+                    try {
+                      if (await RouterBackup.save(s) && context.mounted) snack(context, L('اتحفظت', 'Saved'));
+                    } catch (e) {
+                      if (context.mounted) snack(context, '$e', error: true);
+                    }
+                  },
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(child: PrimaryButton(outlined: true, label: L('رجّع', 'Restore'), icon: Icons.restore_rounded, onPressed: () => _restoreRouter(context))),
+            ]),
+          ]),
+        ),
         AppCard(
           child: Row(children: [
             IconTile(Icons.lock_rounded, color: p.primary),

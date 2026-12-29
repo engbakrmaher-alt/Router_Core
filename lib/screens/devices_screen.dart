@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../router/router_adapter.dart';
 import '../state.dart';
 import '../prefs.dart';
+import '../services/oui.dart';
 import '../ui.dart';
 import 'common.dart';
 import 'shell.dart';
@@ -46,7 +47,8 @@ class _DevicesScreenState extends State<DevicesScreen> {
       return s.nameOf(r.mac, r.d?.hostname).toLowerCase().contains(q) ||
           r.mac.toLowerCase().contains(q) ||
           (r.d?.ip ?? '').contains(q);
-    }).toList();
+    }).toList()
+      ..sort((a, b) => (s.favorites.contains(b.mac) ? 1 : 0) - (s.favorites.contains(a.mac) ? 1 : 0));
 
     final strangers = [for (final d in s.devices) if (s.isNew(d.mac) && !s.blocked.contains(d.mac) && !s.isMine(d)) d];
 
@@ -119,6 +121,20 @@ class _DevicesScreenState extends State<DevicesScreen> {
             ]),
           ),
         for (final r in shown) DeviceTile(mac: r.mac, device: r.d),
+        if (_filter == _Filter.all && q.isEmpty && s.offlineKnown.isNotEmpty) ...[
+          SectionTitle(L('آخر ظهور (مش متصلين دلوقتي)', 'Last seen (offline now)')),
+          for (final (mac, seen) in s.offlineKnown.take(15))
+            AppCard(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              onTap: () => openDeviceSheet(context, mac),
+              child: Row(children: [
+                Icon(iconFor(s, mac), color: p.muted),
+                const SizedBox(width: 12),
+                Expanded(child: Text(s.nameOf(mac), style: TextStyle(color: p.text, fontWeight: FontWeight.w700))),
+                Text(fmtAgo(seen), style: TextStyle(color: p.muted, fontSize: 12.5)),
+              ]),
+            ),
+        ],
       ],
     );
   }
@@ -161,19 +177,24 @@ class DeviceTile extends StatelessWidget {
       borderColor: blocked ? p.danger.withValues(alpha: 0.35) : null,
       onTap: () => openDeviceSheet(context, mac),
       child: Row(children: [
-        IconTile(blocked ? Icons.block_rounded : deviceIcon(d?.hostname ?? '', d?.interface ?? ''), color: color),
+        IconTile(blocked ? Icons.block_rounded : iconFor(s, mac, d?.hostname, d?.interface ?? ''), color: color),
         SizedBox(width: 12),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(s.nameOf(mac, d?.hostname),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: p.text)),
+            Row(children: [
+              if (s.favorites.contains(mac)) Padding(padding: const EdgeInsetsDirectional.only(end: 4), child: Icon(Icons.star_rounded, size: 17, color: p.warning)),
+              Flexible(
+                child: Text(s.nameOf(mac, d?.hostname),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: p.text)),
+              ),
+            ]),
             SizedBox(height: 3),
             Text(
               until != null
                   ? trf('موقوف لحد {0}', [fmtClock(DateTime.fromMillisecondsSinceEpoch(until))])
-                  : (d == null ? tr('مش متصل دلوقتي') : '${Prefs.pro.value ? '${d.ip}  •  ' : ''}${d.interface == 'lan' ? tr('كابل') : tr('واي فاي')}'),
+                  : (d == null ? tr('مش متصل دلوقتي') : [if (Prefs.pro.value) shownIp(d.ip), d.interface == 'lan' ? tr('كابل') : tr('واي فاي'), if (Oui.vendor(mac) != null) Oui.vendor(mac)!].join('  •  ')),
               style: TextStyle(color: p.muted, fontSize: 12.5),
             ),
             if (mine || fresh) ...[
@@ -261,20 +282,46 @@ class _DeviceSheetState extends State<_DeviceSheet> {
             ),
           ),
           Center(
-            child: IconTile(blocked ? Icons.block_rounded : deviceIcon(d?.hostname ?? '', d?.interface ?? ''),
-                color: blocked ? p.danger : p.primary, size: 64),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(20),
+              onTap: () => _pickIcon(context, s, mac),
+              child: Stack(children: [
+                IconTile(blocked ? Icons.block_rounded : iconFor(s, mac, d?.hostname, d?.interface ?? ''),
+                    color: blocked ? p.danger : p.primary, size: 64),
+                PositionedDirectional(
+                  end: 0,
+                  bottom: 0,
+                  child: CircleAvatar(radius: 11, backgroundColor: p.card, child: Icon(Icons.edit_rounded, size: 13, color: p.primary)),
+                ),
+              ]),
+            ),
           ),
           SizedBox(height: 10),
-          Text(s.nameOf(mac, d?.hostname),
-              textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Amiri', fontSize: 24, color: p.text)),
+          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Flexible(
+              child: Text(s.nameOf(mac, d?.hostname),
+                  textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Amiri', fontSize: 24, color: p.text)),
+            ),
+            IconButton(
+              tooltip: L('مفضل', 'Favourite'),
+              onPressed: () => s.toggleFavorite(mac),
+              icon: Icon(s.favorites.contains(mac) ? Icons.star_rounded : Icons.star_outline_rounded, color: p.warning),
+            ),
+          ]),
+          Text('${kindLabel(iconFor(s, mac, d?.hostname, d?.interface ?? ''))}${Oui.label(mac) != null ? '  •  ${Oui.label(mac)}' : ''}',
+              textAlign: TextAlign.center, style: TextStyle(color: p.muted, fontSize: 13)),
           SizedBox(height: 10),
           AppCard(
             margin: EdgeInsets.zero,
             padding: EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             child: Column(children: [
               info(tr('الحالة'), blocked ? tr('محظور') : (d == null ? tr('مش متصل') : tr('متصل'))),
-              if (d != null) info('IP', d.ip),
-              if (Prefs.pro.value) info('MAC', mac),
+              if (d != null) info('IP', shownIp(d.ip)),
+              if (Prefs.pro.value) info('MAC', shownMac(mac)),
+              if (s.connectedFor(mac) != null && d != null) info(L('متصل من', 'Connected for'), fmtLength(s.connectedFor(mac)!)),
+              if (s.stations[mac]?.rssi != null) info(L('قوة الإشارة', 'Signal'), '${s.stations[mac]!.rssi} dBm (${signalWord(s.stations[mac]!.rssi!)})'),
+              if (s.stations[mac]?.rateMbps != null) info(L('سرعة الربط', 'Link rate'), '${s.stations[mac]!.rateMbps} Mbps'),
+              if (s.stations[mac] != null) info(L('التردد', 'Band'), '${s.stations[mac]!.band} GHz'),
               if (Prefs.pro.value && d != null && d.hostname.isNotEmpty && d.hostname != '*') info(tr('اسم الجهاز'), d.hostname),
               if (d != null) info(tr('الاتصال'), d.interface == 'lan' ? tr('كابل') : tr('واي فاي')),
               if (profile != null) info(tr('الملف'), profile.name),
@@ -373,4 +420,41 @@ class _DeviceSheetState extends State<_DeviceSheet> {
       ),
     );
   }
+}
+
+
+String fmtLength(Duration d) {
+  if (d.inDays > 0) return L('${d.inDays} يوم ${d.inHours % 24} س', '${d.inDays}d ${d.inHours % 24}h');
+  if (d.inHours > 0) return L('${d.inHours} س ${d.inMinutes % 60} د', '${d.inHours}h ${d.inMinutes % 60}m');
+  return L('${d.inMinutes} دقيقة', '${d.inMinutes} min');
+}
+
+String signalWord(int rssi) => rssi >= -55
+    ? L('ممتازة', 'excellent')
+    : rssi >= -67
+        ? L('كويسة', 'good')
+        : rssi >= -75
+            ? L('متوسطة', 'fair')
+            : L('ضعيفة', 'weak');
+
+Future<void> _pickIcon(BuildContext context, AppState s, String mac) async {
+  final p = context.pal;
+  final r = await showModalBottomSheet<int>(
+    context: context,
+    builder: (c) => Padding(
+      padding: const EdgeInsets.all(20),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(L('اختار أيقونة الجهاز', 'Choose an icon'), style: TextStyle(fontFamily: 'Amiri', fontSize: 22, color: p.text)),
+        const SizedBox(height: 12),
+        Wrap(spacing: 10, runSpacing: 10, children: [
+          for (var i = 0; i < kDeviceIcons.length; i++)
+            InkWell(onTap: () => Navigator.pop(c, i), child: IconTile(kDeviceIcons[i], size: 52)),
+        ]),
+        const SizedBox(height: 10),
+        TextButton(onPressed: () => Navigator.pop(c, -1), child: Text(L('تلقائي', 'Automatic'))),
+      ]),
+    ),
+  );
+  if (r == null) return;
+  await s.setIcon(mac, r < 0 ? null : r);
 }

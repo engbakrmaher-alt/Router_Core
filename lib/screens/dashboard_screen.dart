@@ -8,7 +8,11 @@ import '../l10n.dart';
 import '../prefs.dart';
 import '../ui.dart';
 import 'common.dart';
+import 'assistant_screen.dart';
 import 'diagnostics_screen.dart';
+import 'help_screen.dart';
+import 'network_screen.dart';
+import 'stats_screen.dart';
 import 'home_layout_screen.dart';
 import 'search_screen.dart';
 import 'report_screen.dart';
@@ -33,6 +37,8 @@ class DashboardScreen extends StatelessWidget {
   List<_Tool> _tools(BuildContext context, AppState s) {
     final pro = Prefs.pro.value;
     return [
+      _Tool(Icons.auto_awesome_rounded, L('المساعد الذكي', 'Assistant'), () => _push(context, const AssistantScreen())),
+      _Tool(Icons.bar_chart_rounded, L('الإحصائيات', 'Statistics'), () => _push(context, const StatsScreen())),
       _Tool(Icons.data_usage_rounded, L('استهلاك الباقة', 'Data usage'), () => _push(context, UsageScreen())),
       _Tool(Icons.wifi_rounded, L('إعدادات الواي فاي', 'Wi-Fi settings'), () => _push(context, WifiScreen(guard: s))),
       _Tool(Icons.speed_rounded, L('اختبار السرعة', 'Speed test'), () => _push(context, SpeedTestScreen())),
@@ -42,6 +48,8 @@ class DashboardScreen extends StatelessWidget {
       if (pro) _Tool(Icons.sms_outlined, L('رسائل الشريحة', 'SIM messages'), () => _push(context, SmsScreen(guard: s))),
       _Tool(Icons.insights_rounded, L('التقرير الأسبوعي', 'Weekly report'), () => _push(context, ReportScreen())),
       _Tool(Icons.restart_alt_rounded, L('ريستارت الراوتر', 'Restart router'), () => _reboot(context, s)),
+      if (pro) _Tool(Icons.settings_ethernet_rounded, L('الشبكة المتقدمة', 'Advanced network'), () => _push(context, const NetworkScreen())),
+      _Tool(Icons.help_outline_rounded, L('المساعدة', 'Help'), () => _push(context, const HelpScreen())),
       _Tool(Icons.settings_outlined, L('الإعدادات', 'Settings'), () => _push(context, SettingsScreen())),
     ];
   }

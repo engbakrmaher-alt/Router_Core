@@ -127,7 +127,9 @@ class _ProfileCard extends StatelessWidget {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(pr.name, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16.5, color: p.text)),
-              Text(trf('{0} جهاز  •  {1} موعد', [pr.macs.length, pr.schedules.length]), style: TextStyle(color: p.muted, fontSize: 12.5)),
+              Text(trf('{0} جهاز  •  {1} موعد', [pr.macs.length, pr.schedules.length]) +
+                  (pr.dailyMinutes > 0 ? L('  •  النهارده ${s.minutesToday(pr)} من ${pr.dailyMinutes} د', '  •  today ${s.minutesToday(pr)}/${pr.dailyMinutes} min') : ''),
+                  style: TextStyle(color: p.muted, fontSize: 12.5)),
             ]),
           ),
           Pill(off ? trf('النت مقفول: {0}', [rule]) : tr('النت شغال'), off ? p.danger : p.success, dot: true),
@@ -186,6 +188,7 @@ class _ProfileCard extends StatelessWidget {
 Future<void> _editProfile(BuildContext context, AppState s, Profile? existing) async {
   final name = TextEditingController(text: existing?.name ?? '');
   var avatar = existing?.avatar ?? 0;
+  var dailyMin = existing?.dailyMinutes ?? 0;
   final macs = <String>{...?existing?.macs};
   final p = context.pal;
   final all = <String>{...s.devices.map((d) => d.mac), ...s.blocked, ...macs}.toList();
@@ -219,6 +222,18 @@ Future<void> _editProfile(BuildContext context, AppState s, Profile? existing) a
                 ),
             ]),
             SizedBox(height: 14),
+            Text(L('وقت النت في اليوم', 'Daily internet time'), style: TextStyle(fontWeight: FontWeight.w800, color: p.text)),
+            const SizedBox(height: 6),
+            Wrap(spacing: 6, runSpacing: 6, children: [
+              for (final m in const [0, 60, 120, 180, 240, 360])
+                ChoiceChip(
+                  label: Text(m == 0 ? L('من غير حد', 'No limit') : L('${m ~/ 60} ساعة', '${m ~/ 60} h')),
+                  selected: dailyMin == m,
+                  showCheckmark: false,
+                  onSelected: (_) => set(() => dailyMin = m),
+                ),
+            ]),
+            const SizedBox(height: 14),
             Text(tr('الأجهزة'), style: TextStyle(fontWeight: FontWeight.w800, color: p.text)),
             if (all.isEmpty) Text(tr('مفيش أجهزة متصلة دلوقتي'), style: TextStyle(color: p.muted)),
             for (final m in all)
@@ -260,6 +275,7 @@ Future<void> _editProfile(BuildContext context, AppState s, Profile? existing) a
     final pr = existing ?? Profile(id: '${DateTime.now().microsecondsSinceEpoch}', name: '');
     pr.name = name.text.trim();
     pr.avatar = avatar;
+    pr.dailyMinutes = dailyMin;
     pr.macs = macs.toList();
     if (existing == null) s.profiles.add(pr);
     await s.saveProfiles();

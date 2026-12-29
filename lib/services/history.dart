@@ -23,6 +23,87 @@ class History {
       hourCount[i] = (hc[i] as num).toInt();
     }
     daily = {for (final e in (o['daily'] as Map? ?? const {}).entries) '${e.key}': (e.value as num).toDouble()};
+    hourly = {for (final e in (o['hourly'] as Map? ?? const {}).entries) '${e.key}': (e.value as num).toDouble()};
+    outages = [
+      for (final e in (o['outages'] as List? ?? const []))
+        if (e is List && e.length == 2) Outage((e[0] as num).toInt(), (e[1] as num?)?.toInt())
+    ];
+    _lastUsed = (o['lastUsed'] as num?)?.toDouble();
+  }
+
+  Map<String, double> hourly = {}; // yyyy-mm-dd-hh -> bytes in that hour
+  List<Outage> outages = [];
+  double? _lastUsed;
+
+  static String hourKey(DateTime t) => '${dayKey(t)}-${t.hour.toString().padLeft(2, '0')}';
+
+  /// Adds the bytes used since the last call to the current hour.
+  void addUsage(double totalUsedBytes) {
+    final last = _lastUsed;
+    _lastUsed = totalUsedBytes;
+    if (last == null || totalUsedBytes < last) return;
+    final k = hourKey(DateTime.now());
+    hourly[k] = (hourly[k] ?? 0) + (totalUsedBytes - last);
+    if (hourly.length > 24 * 8) {
+      final keys = hourly.keys.toList()..sort();
+      for (final x in keys.take(hourly.length - 24 * 8)) {
+        hourly.remove(x);
+      }
+    }
+  }
+
+  void outageStart() {
+    if (outages.isNotEmpty && outages.last.end == null) return;
+    outages.add(Outage(DateTime.now().millisecondsSinceEpoch, null));
+    if (outages.length > 300) outages.removeAt(0);
+    save();
+  }
+
+  void outageEnd() {
+    if (outages.isEmpty || outages.last.end != null) return;
+    outages.last.end = DateTime.now().millisecondsSinceEpoch;
+    save();
+  }
+
+  Duration downtime({int days = 7}) {
+    final from = DateTime.now().subtract(Duration(days: days)).millisecondsSinceEpoch;
+    var ms = 0;
+    for (final o in outages) {
+      final e = o.end ?? DateTime.now().millisecondsSinceEpoch;
+      if (e < from) continue;
+      ms += e - (o.start < from ? from : o.start);
+    }
+    return Duration(milliseconds: ms);
+  }
+
+  /// Bytes per day for the last [days] days, oldest first.
+  List<double> dailySeries(int days) {
+    final now = DateTime.now();
+    return [for (var i = days - 1; i >= 0; i--) daily[dayKey(now.subtract(Duration(days: i)))] ?? 0];
+  }
+
+  /// Bytes per month (12 values, oldest first) from the daily totals.
+  List<double> monthlySeries() {
+    final now = DateTime.now();
+    final out = List<double>.filled(12, 0);
+    for (final e in daily.entries) {
+      final p = e.key.split('-');
+      if (p.length != 3) continue;
+      final y = int.parse(p[0]), m = int.parse(p[1]);
+      final diff = (now.year - y) * 12 + (now.month - m);
+      if (diff >= 0 && diff < 12) out[11 - diff] += e.value;
+    }
+    return out;
+  }
+
+  List<double> hourlySeries(int hours) {
+    final now = DateTime.now();
+    return [for (var i = hours - 1; i >= 0; i--) hourly[hourKey(now.subtract(Duration(hours: i)))] ?? 0];
+  }
+
+  double averageDaily({int days = 7}) {
+    final v = dailySeries(days + 1).sublist(0, days).where((x) => x > 0).toList();
+    return v.isEmpty ? 0 : v.reduce((a, b) => a + b) / v.length;
   }
 
   List<SignalPoint> signal = [];
@@ -66,9 +147,9 @@ class History {
     }
 
     if (usedTodayBytes != null) daily[dayKey(now)] = usedTodayBytes;
-    if (daily.length > 35) {
+    if (daily.length > 400) {
       final keys = daily.keys.toList()..sort();
-      for (final k in keys.take(daily.length - 35)) {
+      for (final k in keys.take(daily.length - 400)) {
         daily.remove(k);
       }
     }
@@ -85,6 +166,9 @@ class History {
         'hours': hourSum,
         'hourCount': hourCount,
         'daily': daily,
+        'hourly': hourly,
+        'outages': [for (final o in outages) [o.start, o.end]],
+        'lastUsed': _lastUsed,
       });
 
   Future<void> clear() async {
@@ -93,6 +177,8 @@ class History {
     hourSum.fillRange(0, 24, 0);
     hourCount.fillRange(0, 24, 0);
     daily.clear();
+    hourly.clear();
+    outages.clear();
     await save();
   }
 
@@ -128,4 +214,11 @@ class Session {
   final int start;
   int end;
   Session(this.mac, this.start, this.end);
+}
+
+class Outage {
+  final int start;
+  int? end;
+  Outage(this.start, this.end);
+  Duration get length => Duration(milliseconds: (end ?? DateTime.now().millisecondsSinceEpoch) - start);
 }

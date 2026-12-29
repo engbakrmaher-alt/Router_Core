@@ -80,6 +80,81 @@ class SystemInfo {
       memTotalKb == null || memFreeKb == null || memTotalKb == 0 ? null : (1 - memFreeKb! / memTotalKb!) * 100;
 }
 
+/// One Wi-Fi band's radio settings (advanced page).
+class WifiRadio {
+  final String band; // '2.4' or '5'
+  final bool enabled;
+  final int channel; // 0 = auto
+  final String bandwidth; // router code, see [bandwidthName]
+  final int txPower; // percent
+  final int connected;
+  final Map<String, dynamic> raw; // every field, sent back on save
+
+  const WifiRadio({
+    required this.band,
+    required this.enabled,
+    required this.channel,
+    required this.bandwidth,
+    required this.txPower,
+    required this.connected,
+    required this.raw,
+  });
+
+  static String bandwidthName(String band, String code) {
+    const m24 = {'0': '20 MHz', '1': '20/40 MHz', '2': '40 MHz'};
+    const m5 = {'0': '20 MHz', '1': '40 MHz', '2': '80 MHz', '3': '20/40/80 MHz', '4': '160 MHz'};
+    return (band == '5' ? m5 : m24)[code] ?? code;
+  }
+}
+
+/// LAN, DHCP and DNS settings.
+class LanConfig {
+  final String lanIp;
+  final String netMask;
+  final bool dhcp;
+  final String dns1;
+  final String dns2;
+  final String start;
+  final String end;
+  final int leaseHours;
+  const LanConfig({
+    required this.lanIp,
+    required this.netMask,
+    required this.dhcp,
+    required this.dns1,
+    required this.dns2,
+    required this.start,
+    required this.end,
+    required this.leaseHours,
+  });
+}
+
+/// A fixed IP for a device (DHCP reservation).
+class StaticLease {
+  final String ip;
+  final String mac;
+  const StaticLease(this.ip, this.mac);
+}
+
+/// What the Wi-Fi radio knows about one connected device, when the router
+/// reports it. Any field can be missing.
+class StationInfo {
+  final String mac;
+  final String band;
+  final int? rssi; // dBm
+  final int? rateMbps;
+  final int? connectedSeconds;
+  const StationInfo({required this.mac, required this.band, this.rssi, this.rateMbps, this.connectedSeconds});
+}
+
+/// Features a router model can offer. The UI shows "not supported on this
+/// model" for anything missing instead of hiding it silently.
+enum Feature {
+  devices, block, wifi, wifi5g, radios, lan, leases, urlFilter, timedRestart, ussd, sms, reboot,
+  traffic, signal, system, stations, perDeviceSpeed, perDeviceUsage, speedLimit, qos, guestWifi,
+  mesh, vpn, dsl, portForwarding, wifi6g, parentalRouter, configBackup,
+}
+
 class WanTraffic {
   final double rxBytes; // total received since the router started
   final double txBytes;
@@ -214,6 +289,15 @@ abstract class RouterAdapter {
   Future<void> unblock(String mac);
 
   // Optional features. Adapters that can't do one keep the default, which says so.
+  Set<Feature> get features => {Feature.devices, Feature.block};
+  bool supports(Feature f) => features.contains(f);
+  Future<List<WifiRadio>> radios() => _unsupported();
+  Future<void> saveRadio(WifiRadio r, {bool? enabled, int? channel, String? bandwidth, int? txPower}) => _unsupported();
+  Future<LanConfig> lanConfig() => _unsupported();
+  Future<void> saveLanConfig(LanConfig c) => _unsupported();
+  Future<List<StaticLease>> leases() => _unsupported();
+  Future<void> saveLeases(List<StaticLease> l) => _unsupported();
+  Future<List<StationInfo>> stations() => _unsupported();
   Future<SystemInfo> systemInfo() => _unsupported();
   Future<WanTraffic> traffic() => _unsupported();
   Future<SignalInfo> signal() => _unsupported();
@@ -242,4 +326,13 @@ String normalizeMac(String value) {
     parts.add(hex.substring(i, i + 2));
   }
   return parts.join(':');
+}
+
+/// Like [normalizeMac] but returns null instead of throwing.
+String? tryMac(String value) {
+  try {
+    return normalizeMac(value);
+  } catch (_) {
+    return null;
+  }
 }

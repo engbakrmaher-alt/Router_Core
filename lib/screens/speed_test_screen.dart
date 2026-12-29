@@ -101,6 +101,12 @@ class _SpeedTestScreenState extends State<SpeedTestScreen> {
             Expanded(child: _tile(context, Icons.timer_outlined, tr('الاستجابة'), '${r.pingMs.toStringAsFixed(0)} ms', EdgeInsetsDirectional.fromSTEB(6, 6, 6, 6))),
             Expanded(child: _tile(context, Icons.data_usage_rounded, tr('استهلك'), '${r.usedMb.toStringAsFixed(0)} MB', EdgeInsetsDirectional.fromSTEB(6, 6, 16, 6))),
           ]),
+        if (r != null)
+          Row(children: [
+            Expanded(child: _tile(context, Icons.av_timer_rounded, L('متوسط التأخير', 'Latency'), '${r.avgLatencyMs.toStringAsFixed(0)} ms', const EdgeInsetsDirectional.fromSTEB(16, 6, 6, 6))),
+            Expanded(child: _tile(context, Icons.stacked_line_chart_rounded, 'Jitter', '${r.jitterMs.toStringAsFixed(0)} ms', const EdgeInsetsDirectional.fromSTEB(6, 6, 6, 6))),
+            Expanded(child: _tile(context, Icons.signal_cellular_connected_no_internet_4_bar_rounded, L('فقد الحزم', 'Packet loss'), '${r.lossPercent.toStringAsFixed(0)}%', const EdgeInsetsDirectional.fromSTEB(6, 6, 16, 6))),
+          ]),
         if (_error != null) ErrorBox(_error!),
         Padding(
           padding: EdgeInsets.all(16),

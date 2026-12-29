@@ -2,7 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../router/router_adapter.dart';
 import '../router/zlt_adapter.dart';
+import 'package:url_launcher/url_launcher.dart';
+
 import '../l10n.dart';
+import '../prefs.dart';
+import '../router/demo_adapter.dart';
 import '../services/discovery.dart';
 import '../storage.dart';
 import '../ui.dart';
@@ -245,6 +249,25 @@ class _LoginScreenState extends State<LoginScreen> {
                 if (_error != null) ErrorBox(_error!),
                 SizedBox(height: 12),
                 PrimaryButton(label: tr('دخول'), icon: Icons.login_rounded, busy: _busy, onPressed: () => _login()),
+                const SizedBox(height: 10),
+                PrimaryButton(
+                  outlined: true,
+                  label: L('جرّب التطبيق بدون راوتر (تجريبي)', 'Try without a router (demo)'),
+                  icon: Icons.play_circle_outline_rounded,
+                  onPressed: () {
+                    Prefs.demo.value = true;
+                    Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => Shell(router: DemoAdapter(), storage: widget.storage)));
+                  },
+                ),
+                if (_found != null && !_found!.supported) ...[
+                  const SizedBox(height: 10),
+                  PrimaryButton(
+                    outlined: true,
+                    label: L('افتح صفحة الراوتر ده', 'Open this router\'s page'),
+                    icon: Icons.open_in_new_rounded,
+                    onPressed: () => launchUrl(Uri.parse('http://${_found!.host}/'), mode: LaunchMode.externalApplication),
+                  ),
+                ],
                 SizedBox(height: 8),
                 Center(
                   child: TextButton.icon(

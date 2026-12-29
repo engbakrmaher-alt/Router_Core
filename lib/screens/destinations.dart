@@ -4,7 +4,11 @@ import '../l10n.dart';
 import '../prefs.dart';
 import '../state.dart';
 import 'common.dart';
+import 'assistant_screen.dart';
 import 'diagnostics_screen.dart';
+import 'help_screen.dart';
+import 'network_screen.dart';
+import 'stats_screen.dart';
 import 'home_layout_screen.dart';
 import 'remote_screen.dart';
 import 'report_screen.dart';
@@ -55,6 +59,12 @@ List<Destination> mainTabs() => [
     ];
 
 List<Destination> toolPages(AppState s) => [
+      Destination('assistant', Icons.auto_awesome_rounded, L('المساعد الذكي', 'Smart assistant'),
+          keywords: ['ai', 'ذكاء', 'مساعد', 'assistant'], page: () => const AssistantScreen()),
+      Destination('stats', Icons.bar_chart_rounded, L('الإحصائيات', 'Statistics'),
+          keywords: ['stats', 'إحصائيات', 'pdf', 'csv', 'excel', 'تصدير'], page: () => const StatsScreen()),
+      Destination('network', Icons.settings_ethernet_rounded, L('إعدادات الشبكة المتقدمة', 'Advanced network'),
+          keywords: ['dns', 'dhcp', '5ghz', 'channel', 'قناة', 'ip'], page: () => const NetworkScreen()),
       Destination('usage', Icons.data_usage_rounded, L('استهلاك الباقة', 'Data usage'),
           keywords: ['quota', tr('باقة'), tr('جيجا'), 'plan'], page: () => UsageScreen()),
       Destination('wifi', Icons.wifi_rounded, L('إعدادات الواي فاي', 'Wi-Fi settings'),
@@ -74,6 +84,8 @@ List<Destination> toolPages(AppState s) => [
           keywords: ['telegram', tr('تليجرام')], page: () => RemoteScreen()),
       Destination('layout', Icons.dashboard_customize_outlined, L('تخصيص الرئيسية', 'Customize home'), page: () => HomeLayoutScreen()),
       Destination('log', Icons.bug_report_outlined, L('سجل التشخيص', 'Diagnostics log'), keywords: ['log'], page: () => DiagnosticsScreen(), proOnly: true),
+      Destination('help', Icons.help_outline_rounded, L('المساعدة والدعم', 'Help & support'),
+          keywords: ['help', 'faq', 'bug', 'مشكلة', 'دليل'], page: () => const HelpScreen()),
       Destination('settings', Icons.settings_outlined, L('الإعدادات', 'Settings'),
           keywords: ['theme', tr('ثيم'), tr('لغة'), 'language', 'dark', tr('ليلي'), tr('قفل'), 'backup', tr('تحديث'), 'update'],
           page: () => SettingsScreen()),

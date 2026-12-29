@@ -19,6 +19,10 @@ class _SitesScreenState extends State<SitesScreen> {
   bool _saving = false;
 
   static Map<String, List<String>> get _presets => {
+        L('المراهنات', 'Betting'): ['1xbet.com', 'bet365.com', 'melbet.com', 'linebet.com', 'betway.com'],
+        L('سناب شات', 'Snapchat'): ['snapchat.com', 'sc-cdn.net', 'snapkit.co'],
+        L('نتفليكس', 'Netflix'): ['netflix.com', 'nflxvideo.net', 'nflximg.net'],
+        L('روبلوكس', 'Roblox'): ['roblox.com', 'rbxcdn.com'],
     tr('فيسبوك'): ['facebook.com', 'm.facebook.com', 'fbcdn.net'],
     tr('تيك توك'): ['tiktok.com', 'tiktokv.com', 'tiktokcdn.com'],
     tr('إنستجرام'): ['instagram.com', 'cdninstagram.com'],

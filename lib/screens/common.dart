@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../router/router_adapter.dart';
 import '../state.dart';
 import '../l10n.dart';
+import '../prefs.dart';
+import '../services/oui.dart';
 import '../ui.dart';
 import 'destinations.dart';
 
@@ -15,7 +17,58 @@ class AppScope extends InheritedNotifier<AppState> {
   static AppState read(BuildContext context) => context.getInheritedWidgetOfExactType<AppScope>()!.notifier!;
 }
 
-/// Picks an icon from the device's hostname.
+/// Icons the user can pick for a device.
+const kDeviceIcons = [
+  Icons.smartphone_rounded, Icons.tablet_mac_rounded, Icons.laptop_mac_rounded, Icons.desktop_windows_rounded,
+  Icons.tv_rounded, Icons.sports_esports_rounded, Icons.watch_rounded, Icons.print_rounded, Icons.videocam_rounded,
+  Icons.speaker_rounded, Icons.lightbulb_rounded, Icons.router_rounded, Icons.child_care_rounded, Icons.work_rounded,
+  Icons.home_rounded, Icons.devices_other_rounded,
+];
+
+/// Device icon: the user's choice first, then the name, then the maker.
+IconData iconFor(AppState s, String mac, [String? hostname, String iface = '']) {
+  final c = s.customIcons[mac];
+  if (c != null && c >= 0 && c < kDeviceIcons.length) return kDeviceIcons[c];
+  final host = hostname ?? s.devices.where((d) => d.mac == mac).map((d) => d.hostname).firstOrNull ?? '';
+  final byName = deviceIcon(host, iface);
+  if (byName != Icons.devices_other_rounded) return byName;
+  final v = (Oui.vendor(mac) ?? '').toLowerCase();
+  if (Oui.isRandom(mac)) return Icons.smartphone_rounded;
+  if (['apple', 'samsung', 'xiaomi', 'huawei', 'oppo', 'oneplus', 'vivo', 'transsion'].contains(v)) return Icons.smartphone_rounded;
+  if (['intel', 'realtek', 'lenovo', 'hp', 'dell', 'asus', 'gigabyte'].contains(v)) return Icons.laptop_mac_rounded;
+  if (v.contains('tv') || ['vestel', 'lg', 'sony', 'amazon', 'google', 'apple tv'].contains(v)) return Icons.tv_rounded;
+  if (['espressif', 'tuya', 'philips hue'].contains(v)) return Icons.lightbulb_rounded;
+  if (['nintendo', 'microsoft'].contains(v)) return Icons.sports_esports_rounded;
+  if (['tp-link', 'd-link', 'tenda', 'zlt', 'routerboard'].contains(v)) return Icons.router_rounded;
+  return byName;
+}
+
+/// "Phone • Samsung" style type line.
+String kindLabel(IconData i) {
+  final m = <IconData, String>{
+    Icons.smartphone_rounded: L('موبايل', 'Phone'),
+    Icons.tablet_mac_rounded: L('تابلت', 'Tablet'),
+    Icons.laptop_mac_rounded: L('كمبيوتر', 'Computer'),
+    Icons.desktop_windows_rounded: L('كمبيوتر', 'Computer'),
+    Icons.tv_rounded: L('تلفزيون', 'TV'),
+    Icons.sports_esports_rounded: L('جهاز ألعاب', 'Game console'),
+    Icons.watch_rounded: L('ساعة', 'Watch'),
+    Icons.print_rounded: L('طابعة', 'Printer'),
+    Icons.videocam_rounded: L('كاميرا', 'Camera'),
+    Icons.lightbulb_rounded: L('جهاز ذكي', 'Smart device'),
+    Icons.router_rounded: L('راوتر أو مقوي', 'Router/extender'),
+  };
+  return m[i] ?? L('جهاز', 'Device');
+}
+
+/// Hides most of an address when privacy mode is on.
+String shownMac(String mac) => Prefs.privacy.value ? '${mac.substring(0, 8)}:••:••:••' : mac;
+String shownIp(String ip) {
+  if (!Prefs.privacy.value) return ip;
+  final p = ip.split('.');
+  return p.length == 4 ? '${p[0]}.${p[1]}.•.${p[3]}' : '•••';
+}
+
 IconData deviceIcon(String hostname, String iface) {
   final h = hostname.toLowerCase();
   if (h.contains('iphone') || h.contains('android') || h.contains('galaxy') || h.contains('redmi') ||
