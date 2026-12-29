@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../services/speed_test.dart';
 import '../ui.dart';
 import 'common.dart';
+import '../l10n.dart';
 
 class SpeedTestScreen extends StatefulWidget {
   const SpeedTestScreen({super.key});
@@ -19,8 +20,8 @@ class _SpeedTestScreenState extends State<SpeedTestScreen> {
   String? _error;
 
   Future<void> _run() async {
-    final ok = await confirmDialog(context, 'اختبار السرعة',
-        'الاختبار بيستهلك حوالي 30 ميجا من الباقة. تكمل؟', ok: 'ابدأ');
+    final ok = await confirmDialog(context, tr('اختبار السرعة'),
+        tr('الاختبار بيستهلك حوالي 30 ميجا من الباقة. تكمل؟'), ok: tr('ابدأ'));
     if (ok != true) return;
     setState(() {
       _running = true;
@@ -39,7 +40,7 @@ class _SpeedTestScreenState extends State<SpeedTestScreen> {
       if (mounted) {
         setState(() => _result = r);
         AppScope.read(context).addEvent('info',
-            'اختبار سرعة: تحميل ${r.downMbps.toStringAsFixed(1)} / رفع ${r.upMbps.toStringAsFixed(1)} ميجابت، بنج ${r.pingMs.toStringAsFixed(0)}ms');
+            trf('اختبار سرعة: تحميل {0} / رفع {1} ميجابت، بنج {2}ms', [r.downMbps.toStringAsFixed(1), r.upMbps.toStringAsFixed(1), r.pingMs.toStringAsFixed(0)]));
       }
     } catch (e) {
       if (mounted) setState(() => _error = '$e');
@@ -52,21 +53,21 @@ class _SpeedTestScreenState extends State<SpeedTestScreen> {
   Widget build(BuildContext context) {
     final p = context.pal;
     final r = _result;
-    final stageName = switch (_stage) { 'ping' => 'بنقيس الاستجابة...', 'down' => 'بنقيس التحميل...', 'up' => 'بنقيس الرفع...', _ => '' };
+    final stageName = switch (_stage) { 'ping' => tr('بنقيس الاستجابة...'), 'down' => tr('بنقيس التحميل...'), 'up' => tr('بنقيس الرفع...'), _ => '' };
     String verdict(double mbps) => mbps >= 25
-        ? 'ممتاز للفيديو 4K والألعاب'
+        ? tr('ممتاز للفيديو 4K والألعاب')
         : mbps >= 10
-            ? 'كويس للفيديو HD والمكالمات'
+            ? tr('كويس للفيديو HD والمكالمات')
             : mbps >= 3
-                ? 'مقبول للتصفح والسوشيال'
-                : 'ضعيف';
+                ? tr('مقبول للتصفح والسوشيال')
+                : tr('ضعيف');
 
     return SubPage(
-      title: 'اختبار السرعة',
-      body: ListView(padding: const EdgeInsets.only(bottom: 30), children: [
-        PageHeading('سرعة', 'بنقيس سرعة النت الحقيقية من الراوتر للإنترنت.', highlight: 'النت'),
+      title: tr('اختبار السرعة'),
+      body: ListView(padding: EdgeInsets.only(bottom: 30), children: [
+        PageHeading(tr('سرعة'), tr('بنقيس سرعة النت الحقيقية من الراوتر للإنترنت.'), highlight: tr('النت')),
         AppCard(
-          padding: const EdgeInsets.all(24),
+          padding: EdgeInsets.all(24),
           child: Column(children: [
             SizedBox(
               width: 200,
@@ -85,34 +86,34 @@ class _SpeedTestScreenState extends State<SpeedTestScreen> {
                   Icon(Icons.speed_rounded, size: 34, color: p.primary),
                   Text(r != null ? r.downMbps.toStringAsFixed(1) : (_running ? '...' : '--'),
                       style: TextStyle(fontSize: 40, fontWeight: FontWeight.w800, color: p.text)),
-                  Text('Mbps تحميل', style: TextStyle(color: p.muted)),
+                  Text(tr('Mbps تحميل'), style: TextStyle(color: p.muted)),
                 ]),
               ]),
             ),
-            const SizedBox(height: 12),
+            SizedBox(height: 12),
             if (_running) Text(stageName, style: TextStyle(color: p.muted)),
             if (r != null) Pill(verdict(r.downMbps), p.success, icon: Icons.check_rounded),
           ]),
         ),
         if (r != null)
           Row(children: [
-            Expanded(child: _tile(context, Icons.north_rounded, 'رفع', '${r.upMbps.toStringAsFixed(1)} Mbps', const EdgeInsetsDirectional.fromSTEB(16, 6, 6, 6))),
-            Expanded(child: _tile(context, Icons.timer_outlined, 'الاستجابة', '${r.pingMs.toStringAsFixed(0)} ms', const EdgeInsetsDirectional.fromSTEB(6, 6, 6, 6))),
-            Expanded(child: _tile(context, Icons.data_usage_rounded, 'استهلك', '${r.usedMb.toStringAsFixed(0)} MB', const EdgeInsetsDirectional.fromSTEB(6, 6, 16, 6))),
+            Expanded(child: _tile(context, Icons.north_rounded, tr('رفع'), '${r.upMbps.toStringAsFixed(1)} Mbps', EdgeInsetsDirectional.fromSTEB(16, 6, 6, 6))),
+            Expanded(child: _tile(context, Icons.timer_outlined, tr('الاستجابة'), '${r.pingMs.toStringAsFixed(0)} ms', EdgeInsetsDirectional.fromSTEB(6, 6, 6, 6))),
+            Expanded(child: _tile(context, Icons.data_usage_rounded, tr('استهلك'), '${r.usedMb.toStringAsFixed(0)} MB', EdgeInsetsDirectional.fromSTEB(6, 6, 16, 6))),
           ]),
         if (_error != null) ErrorBox(_error!),
         Padding(
-          padding: const EdgeInsets.all(16),
+          padding: EdgeInsets.all(16),
           child: PrimaryButton(
-            label: r == null ? 'ابدأ الاختبار' : 'اختبر تاني',
+            label: r == null ? tr('ابدأ الاختبار') : tr('اختبر تاني'),
             icon: Icons.play_arrow_rounded,
             busy: _running,
             onPressed: _run,
           ),
         ),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: Text('السيرفر: speed.cloudflare.com. النتيجة بتتأثر بأي جهاز تاني بيحمّل في نفس الوقت.',
+          padding: EdgeInsets.symmetric(horizontal: 20),
+          child: Text(tr('السيرفر: speed.cloudflare.com. النتيجة بتتأثر بأي جهاز تاني بيحمّل في نفس الوقت.'),
               style: TextStyle(color: p.muted, fontSize: 12, height: 1.6)),
         ),
       ]),
@@ -123,10 +124,10 @@ class _SpeedTestScreenState extends State<SpeedTestScreen> {
     final p = context.pal;
     return AppCard(
       margin: m,
-      padding: const EdgeInsets.all(12),
+      padding: EdgeInsets.all(12),
       child: Column(children: [
         Icon(icon, color: p.primary),
-        const SizedBox(height: 4),
+        SizedBox(height: 4),
         Text(v, textDirection: TextDirection.ltr, style: TextStyle(fontWeight: FontWeight.w800, color: p.text)),
         Text(l, style: TextStyle(color: p.muted, fontSize: 12)),
       ]),

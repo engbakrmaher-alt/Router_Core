@@ -6,6 +6,7 @@ import '../ui.dart';
 import 'common.dart';
 import 'devices_screen.dart';
 import 'shell.dart';
+import '../l10n.dart';
 
 /// Router in the middle, every device around it, coloured by state.
 class MapScreen extends StatelessWidget {
@@ -22,13 +23,13 @@ class MapScreen extends StatelessWidget {
     final lan = s.devices.length - wifi;
 
     return TabPage(
-      title: 'خريطة الشبكة',
+      title: tr('خريطة الشبكة'),
       onRefresh: () => s.refresh(),
-      actions: const [EventsButton()],
+      actions: [EventsButton()],
       children: [
-        PageHeading('خريطة', 'الراوتر في النص وكل جهاز متصل حواليه. دوس على أي جهاز تتحكم فيه.', highlight: 'الشبكة'),
+        PageHeading(tr('خريطة'), tr('الراوتر في النص وكل جهاز متصل حواليه. دوس على أي جهاز تتحكم فيه.'), highlight: tr('الشبكة')),
         AppCard(
-          padding: const EdgeInsets.all(8),
+          padding: EdgeInsets.all(8),
           child: LayoutBuilder(builder: (context, c) {
             final size = math.min(c.maxWidth, 460.0);
             return Center(
@@ -41,18 +42,18 @@ class MapScreen extends StatelessWidget {
           }),
         ),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+          padding: EdgeInsets.symmetric(horizontal: 16, vertical: 6),
           child: Wrap(spacing: 14, runSpacing: 6, children: [
-            _legend(p.primary, 'متصل'),
-            _legend(p.danger, 'محظور'),
-            _legend(p.warning, 'جديد'),
+            _legend(p.primary, tr('متصل')),
+            _legend(p.danger, tr('محظور')),
+            _legend(p.warning, tr('جديد')),
           ]),
         ),
         Row(children: [
-          Expanded(child: _stat(context, Icons.wifi_rounded, '$wifi', 'واي فاي', const EdgeInsetsDirectional.fromSTEB(16, 6, 6, 6))),
-          Expanded(child: _stat(context, Icons.cable_rounded, '$lan', 'كابل', const EdgeInsetsDirectional.fromSTEB(6, 6, 6, 6))),
+          Expanded(child: _stat(context, Icons.wifi_rounded, '$wifi', tr('واي فاي'), EdgeInsetsDirectional.fromSTEB(16, 6, 6, 6))),
+          Expanded(child: _stat(context, Icons.cable_rounded, '$lan', tr('كابل'), EdgeInsetsDirectional.fromSTEB(6, 6, 6, 6))),
           Expanded(
-              child: _stat(context, Icons.block_rounded, '${s.blocked.length}', 'محظور', const EdgeInsetsDirectional.fromSTEB(6, 6, 16, 6))),
+              child: _stat(context, Icons.block_rounded, '${s.blocked.length}', tr('محظور'), EdgeInsetsDirectional.fromSTEB(6, 6, 16, 6))),
         ]),
       ],
     );
@@ -60,18 +61,18 @@ class MapScreen extends StatelessWidget {
 
   Widget _legend(Color c, String t) => Row(mainAxisSize: MainAxisSize.min, children: [
         Container(width: 10, height: 10, decoration: BoxDecoration(color: c, shape: BoxShape.circle)),
-        const SizedBox(width: 6),
-        Text(t, style: const TextStyle(fontSize: 12.5)),
+        SizedBox(width: 6),
+        Text(t, style: TextStyle(fontSize: 12.5)),
       ]);
 
   Widget _stat(BuildContext context, IconData icon, String v, String l, EdgeInsetsGeometry m) {
     final p = context.pal;
     return AppCard(
       margin: m,
-      padding: const EdgeInsets.all(12),
+      padding: EdgeInsets.all(12),
       child: Column(children: [
         Icon(icon, color: p.primary),
-        const SizedBox(height: 4),
+        SizedBox(height: 4),
         Text(v, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: p.text)),
         Text(l, style: TextStyle(color: p.muted, fontSize: 12)),
       ]),
@@ -124,7 +125,7 @@ class _MapView extends StatelessWidget {
             width: 100,
             height: 70,
             decoration: BoxDecoration(color: p.accentSoft, borderRadius: BorderRadius.circular(22)),
-            padding: const EdgeInsets.all(6),
+            padding: EdgeInsets.all(6),
             child: Image.asset('assets/images/hero_router.png'),
           ),
           Text(s.router.modelName, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: p.text)),
@@ -150,7 +151,7 @@ class _MapView extends StatelessWidget {
                 child: Icon(s.blocked.contains(nodes[i].mac) ? Icons.block_rounded : nodes[i].icon,
                     color: colorOf(nodes[i].mac), size: 24),
               ),
-              const SizedBox(height: 3),
+              SizedBox(height: 3),
               Text(nodes[i].name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -162,8 +163,8 @@ class _MapView extends StatelessWidget {
       if (n == 0)
         Positioned.fill(
           child: Align(
-            alignment: const Alignment(0, 0.6),
-            child: Text('مفيش أجهزة متصلة', style: TextStyle(color: p.muted)),
+            alignment: Alignment(0, 0.6),
+            child: Text(tr('مفيش أجهزة متصلة'), style: TextStyle(color: p.muted)),
           ),
         ),
     ]);
@@ -176,7 +177,7 @@ class _LinksPainter extends CustomPainter {
   final List<Color> colors;
   final List<bool> blocked;
   final Color ring;
-  _LinksPainter({required this.center, required this.points, required this.colors, required this.blocked, required this.ring});
+  const _LinksPainter({required this.center, required this.points, required this.colors, required this.blocked, required this.ring});
 
   @override
   void paint(Canvas canvas, Size size) {

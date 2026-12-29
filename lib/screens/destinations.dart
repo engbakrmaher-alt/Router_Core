@@ -1,0 +1,83 @@
+import 'package:flutter/material.dart';
+
+import '../l10n.dart';
+import '../prefs.dart';
+import '../state.dart';
+import 'common.dart';
+import 'diagnostics_screen.dart';
+import 'home_layout_screen.dart';
+import 'remote_screen.dart';
+import 'report_screen.dart';
+import 'restart_screen.dart';
+import 'settings_screen.dart';
+import 'sites_screen.dart';
+import 'sms_screen.dart';
+import 'speed_test_screen.dart';
+import 'usage_screen.dart';
+import 'ussd_screen.dart';
+import 'wifi_screen.dart';
+
+/// Lets pages outside the shell switch its tabs.
+class ShellNav {
+  static void Function(int tab)? goTab;
+  static VoidCallback? openMenu;
+  static bool wide = false;
+}
+
+class Destination {
+  final String id;
+  final IconData icon;
+  final String title;
+  final List<String> keywords;
+  final int? tab; // one of the main tabs
+  final Widget Function()? page;
+  final bool proOnly;
+  const Destination(this.id, this.icon, this.title, {this.keywords = const [], this.tab, this.page, this.proOnly = false});
+
+  void open(BuildContext context) {
+    final s = AppScope.read(context);
+    if (tab != null) {
+      Navigator.of(context).popUntil((r) => r.isFirst);
+      ShellNav.goTab?.call(tab!);
+    } else if (page != null) {
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => AppScope(state: s, child: page!())));
+    }
+  }
+}
+
+List<Destination> mainTabs() => [
+      Destination('home', Icons.home_rounded, L('الرئيسية', 'Home'), tab: 0, keywords: ['dashboard', tr('لوحة')]),
+      Destination('devices', Icons.devices_rounded, L('الأجهزة', 'Devices'), tab: 1, keywords: ['block', tr('حظر'), tr('قطع')]),
+      Destination('map', Icons.hub_rounded, L('خريطة الشبكة', 'Network map'), tab: 2, keywords: ['map']),
+      Destination('family', Icons.family_restroom_rounded, L('الرقابة الأبوية', 'Parental controls'),
+          tab: 3, keywords: ['schedule', tr('مواعيد'), tr('عيلة'), 'family']),
+      Destination('security', Icons.shield_rounded, L('مركز الأمان', 'Security center'), tab: 4, keywords: ['security', tr('أمان')]),
+    ];
+
+List<Destination> toolPages(AppState s) => [
+      Destination('usage', Icons.data_usage_rounded, L('استهلاك الباقة', 'Data usage'),
+          keywords: ['quota', tr('باقة'), tr('جيجا'), 'plan'], page: () => UsageScreen()),
+      Destination('wifi', Icons.wifi_rounded, L('إعدادات الواي فاي', 'Wi-Fi settings'),
+          keywords: ['wifi', 'ssid', 'password', tr('باسورد'), tr('واي فاي')], page: () => WifiScreen(guard: s)),
+      Destination('speed', Icons.speed_rounded, L('اختبار السرعة', 'Speed test'), keywords: ['speed', tr('سرعة')], page: () => SpeedTestScreen()),
+      Destination('trouble', Icons.healing_rounded, L('تشخيص الأعطال', 'Troubleshoot'),
+          keywords: ['signal', tr('إشارة'), tr('عطل')], page: () => TroubleshootScreen()),
+      Destination('ussd', Icons.dialpad_rounded, L('الرصيد والباقات', 'Balance & bundles'),
+          keywords: ['ussd', tr('رصيد'), 'balance'], page: () => UssdScreen(guard: s)),
+      Destination('sites', Icons.public_off_rounded, L('حجب المواقع', 'Block sites'),
+          keywords: ['url', 'facebook', tr('فيسبوك'), tr('موقع')], page: () => SitesScreen()),
+      Destination('sms', Icons.sms_outlined, L('رسائل الشريحة', 'SIM messages'), keywords: ['sms', tr('رسائل')], page: () => SmsScreen(guard: s), proOnly: true),
+      Destination('report', Icons.insights_rounded, L('التقرير الأسبوعي', 'Weekly report'), keywords: ['report', tr('تقرير')], page: () => ReportScreen()),
+      Destination('restart', Icons.restart_alt_rounded, L('ريستارت تلقائي', 'Scheduled restart'),
+          keywords: ['reboot', tr('ريستارت')], page: () => RestartScreen()),
+      Destination('remote', Icons.send_rounded, L('التحكم من بره البيت', 'Remote control'),
+          keywords: ['telegram', tr('تليجرام')], page: () => RemoteScreen()),
+      Destination('layout', Icons.dashboard_customize_outlined, L('تخصيص الرئيسية', 'Customize home'), page: () => HomeLayoutScreen()),
+      Destination('log', Icons.bug_report_outlined, L('سجل التشخيص', 'Diagnostics log'), keywords: ['log'], page: () => DiagnosticsScreen(), proOnly: true),
+      Destination('settings', Icons.settings_outlined, L('الإعدادات', 'Settings'),
+          keywords: ['theme', tr('ثيم'), tr('لغة'), 'language', 'dark', tr('ليلي'), tr('قفل'), 'backup', tr('تحديث'), 'update'],
+          page: () => SettingsScreen()),
+    ];
+
+List<Destination> allDestinations(AppState s) =>
+    [...mainTabs(), for (final d in toolPages(s)) if (!d.proOnly || Prefs.pro.value) d];

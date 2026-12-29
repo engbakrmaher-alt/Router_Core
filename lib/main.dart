@@ -2,22 +2,24 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
+import 'l10n.dart';
+import 'prefs.dart';
 import 'screens/lock_screen.dart';
 import 'screens/login_screen.dart';
 import 'storage.dart';
 import 'ui.dart';
 
-/// Light / dark switch shared by the whole app.
-final themeMode = ValueNotifier<ThemeMode>(ThemeMode.light);
+/// Kept for older code: same notifier as [Prefs.themeMode].
+ValueNotifier<ThemeMode> get themeMode => Prefs.themeMode;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final storage = await AppStorage.open();
-  themeMode.value = storage.darkMode ? ThemeMode.dark : ThemeMode.light;
+  Prefs.load(storage);
   runApp(RouterCoreApp(storage: storage));
 }
 
-ThemeData buildTheme(Palette p, Brightness b) {
+ThemeData buildTheme(Palette p, Brightness b, [String font = 'Tajawal']) {
   final scheme = ColorScheme.fromSeed(seedColor: p.primary, brightness: b).copyWith(
     surface: p.bg,
     primary: p.primary,
@@ -97,23 +99,26 @@ class RouterCoreApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<ThemeMode>(
-      valueListenable: themeMode,
-      builder: (context, mode, _) => MaterialApp(
-        title: 'Router Core',
-        debugShowCheckedModeBanner: false,
-        locale: const Locale('ar'),
-        supportedLocales: const [Locale('ar'), Locale('en')],
-        localizationsDelegates: const [
-          GlobalMaterialLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
-        ],
-        themeMode: mode,
-        theme: buildTheme(Palette.light, Brightness.light),
-        darkTheme: buildTheme(Palette.dark, Brightness.dark),
-        home: LockGate(child: LoginScreen(storage: storage)),
-      ),
+    return ListenableBuilder(
+      listenable: Listenable.merge([Prefs.themeMode, Prefs.themeId, appLang]),
+      builder: (context, _) {
+        final spec = kThemes[Prefs.themeId.value] ?? kThemes['forest']!;
+        return MaterialApp(
+          title: 'Router Core',
+          debugShowCheckedModeBanner: false,
+          locale: Locale(appLang.value),
+          supportedLocales: const [Locale('ar'), Locale('en')],
+          localizationsDelegates: const [
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          themeMode: Prefs.themeMode.value,
+          theme: buildTheme(spec.light, Brightness.light),
+          darkTheme: buildTheme(spec.dark, Brightness.dark),
+          home: LockGate(child: LoginScreen(storage: storage)),
+        );
+      },
     );
   }
 }

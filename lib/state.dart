@@ -9,6 +9,7 @@ import 'services/notifier.dart';
 import 'services/telegram.dart';
 import 'services/widget_sync.dart';
 import 'storage.dart';
+import 'l10n.dart';
 
 /// One family member / group of devices with its own schedules.
 class Profile {
@@ -42,9 +43,9 @@ class Profile {
         id: '${j['id']}',
         name: '${j['name'] ?? ''}',
         avatar: (j['avatar'] as num?)?.toInt() ?? 0,
-        macs: [for (final m in (j['macs'] as List? ?? const [])) '$m'],
+        macs: [for (final m in (j['macs'] as List? ?? [])) '$m'],
         schedules: [
-          for (final s in (j['schedules'] as List? ?? const []))
+          for (final s in (j['schedules'] as List? ?? []))
             if (s is Map) Schedule.fromJson(Map<String, dynamic>.from(s))
         ],
         paused: j['paused'] == true,
@@ -66,7 +67,7 @@ class Schedule {
 
   static Schedule fromJson(Map<String, dynamic> j) => Schedule(
         name: '${j['name'] ?? ''}',
-        days: [for (final d in (j['days'] as List? ?? const [])) (d as num).toInt()],
+        days: [for (final d in (j['days'] as List? ?? [])) (d as num).toInt()],
         start: (j['start'] as num?)?.toInt() ?? 0,
         end: (j['end'] as num?)?.toInt() ?? 0,
         enabled: j['enabled'] != false,
@@ -113,7 +114,7 @@ class AppState extends ChangeNotifier {
     pauses = storage.pauses;
     profiles = [for (final p in storage.readList('profiles')) Profile.fromJson(p)];
     events = [for (final e in storage.readList('events')) AppEvent.fromJson(e)];
-    _scheduleBlocked = (storage.readObject('schedBlocked')['macs'] as List? ?? const []).map((e) => '$e').toSet();
+    _scheduleBlocked = (storage.readObject('schedBlocked')['macs'] as List? ?? []).map((e) => '$e').toSet();
     history = History(storage);
     remote = TelegramRemote(this);
   }
@@ -123,6 +124,9 @@ class AppState extends ChangeNotifier {
 
   // ---- data
   RouterStatus? status;
+  SystemInfo? system;
+  bool? internetOk; // null = not checked yet
+  DateTime? internetCheckedAt;
   SignalInfo? signal;
   List<ConnectedDevice> devices = [];
   Set<String> blocked = {};
@@ -152,8 +156,8 @@ class AppState extends ChangeNotifier {
     if (remote.enabled) remote.start();
     _loadMyIps();
     refresh();
-    _fast = Timer.periodic(const Duration(seconds: 3), (_) => _tickSpeed());
-    _slow = Timer.periodic(const Duration(seconds: 15), (_) => refresh(silent: true));
+    _fast = Timer.periodic(Duration(seconds: 3), (_) => _tickSpeed());
+    _slow = Timer.periodic(Duration(seconds: 15), (_) => refresh(silent: true));
   }
 
   void stop() {
@@ -192,7 +196,7 @@ class AppState extends ChangeNotifier {
       final pass = await storage.readPassword();
       if (pass == null || pass.isEmpty) {
         stop();
-        onSessionLost('الجلسة انتهت. ادخل تاني.');
+        onSessionLost(tr('الجلسة انتهت. ادخل تاني.'));
         rethrow;
       }
       await router.login(storage.username, pass);
@@ -222,20 +226,49 @@ class AppState extends ChangeNotifier {
           signal = await router.signal();
           _updateUsage();
         } catch (_) {}
+        try {
+          system = await router.systemInfo();
+        } catch (_) {}
         await _enforceSchedules();
       });
       _afterRefresh();
+      unawaited(_checkInternet());
       error = null;
     } on RouterException catch (e) {
       error = e.message;
     } catch (e) {
-      error = 'حصل خطأ: $e';
+      error = trf('حصل خطأ: {0}', [e]);
     } finally {
       _refreshing = false;
       loading = false;
       _notify();
     }
   }
+
+  Future<void> _checkInternet() async {
+    bool ok;
+    try {
+      final r = await InternetAddress.lookup('one.one.one.one').timeout(Duration(seconds: 5));
+      ok = r.isNotEmpty;
+    } catch (_) {
+      ok = false;
+    }
+    if (internetOk == true && !ok) addEvent('info', tr('النت فصل'));
+    if (internetOk == false && ok) addEvent('info', tr('النت رجع'));
+    internetOk = ok;
+    internetCheckedAt = DateTime.now();
+    _notify();
+  }
+
+  /// Remaining quota in bytes (null when no plan is set).
+  double? get remainingBytes {
+    final q = storage.quotaGb;
+    if (q <= 0) return null;
+    final r = q * 1024 * 1024 * 1024 - usedBytes;
+    return r < 0 ? 0 : r;
+  }
+
+  int get daysToRenewal => periodEnd.difference(DateTime.now()).inDays + 1;
 
   Future<void> _tickSpeed() async {
     if (_refreshing) return;
@@ -267,11 +300,11 @@ class AppState extends ChangeNotifier {
     final seen = devices.map((d) => d.mac).toSet();
     for (final d in fresh) {
       if (seen.contains(d.mac)) continue; // already announced this run
-      addEvent('new', 'جهاز جديد اتصل: ${nameOf(d.mac, d.hostname)} (${d.ip})');
+      addEvent('new', trf('جهاز جديد اتصل: {0} ({1})', [nameOf(d.mac, d.hostname), d.ip]));
       if (storage.newDeviceAlerts) {
-        final msg = 'جهاز جديد اتصل بالشبكة: ${nameOf(d.mac, d.hostname)} (${d.ip})';
+        final msg = trf('جهاز جديد اتصل بالشبكة: {0} ({1})', [nameOf(d.mac, d.hostname), d.ip]);
         onAlert(msg);
-        Notifier.show('جهاز جديد على الشبكة', msg);
+        Notifier.show(tr('جهاز جديد على الشبكة'), msg);
         remote.notify(msg);
       }
     }
@@ -283,7 +316,7 @@ class AppState extends ChangeNotifier {
       if (e.value <= now) {
         await router.unblock(e.key);
         await storage.clearPause(e.key);
-        addEvent('unblock', 'انتهى الإيقاف المؤقت: ${nameOf(e.key)}');
+        addEvent('unblock', trf('انتهى الإيقاف المؤقت: {0}', [nameOf(e.key)]));
       }
     }
     pauses = storage.pauses;
@@ -296,7 +329,7 @@ class AppState extends ChangeNotifier {
     if (a != null && a.isNotEmpty) return a;
     hostname ??= devices.where((d) => d.mac == mac).map((d) => d.hostname).firstOrNull;
     if (hostname != null && hostname.isNotEmpty && hostname != '*') return hostname;
-    return 'جهاز غير معروف';
+    return tr('جهاز غير معروف');
   }
 
   bool isMine(ConnectedDevice d) => myIps.contains(d.ip);
@@ -358,7 +391,7 @@ class AppState extends ChangeNotifier {
         }
       });
       pauses = storage.pauses;
-      addEvent(block ? 'block' : 'unblock', '${block ? 'تم قطع النت عن' : 'رجع النت لـ'} ${nameOf(mac)}');
+      addEvent(block ? 'block' : 'unblock', '${block ? tr('تم قطع النت عن') : tr('رجع النت لـ')} ${nameOf(mac)}');
       if (block) {
         blocked = {...blocked, mac};
       } else {
@@ -391,7 +424,7 @@ class AppState extends ChangeNotifier {
   }
 
   String? activeRuleFor(Profile p) {
-    if (p.paused) return 'موقوف يدوي';
+    if (p.paused) return tr('موقوف يدوي');
     final now = DateTime.now();
     for (final s in p.schedules) {
       if (s.activeAt(now)) return s.name;
@@ -412,7 +445,7 @@ class AppState extends ChangeNotifier {
         blocked = {...blocked, mac};
         _scheduleBlocked.add(mac);
         changed = true;
-        addEvent('schedule', 'الجدول قطع النت عن ${nameOf(mac)}');
+        addEvent('schedule', trf('الجدول قطع النت عن {0}', [nameOf(mac)]));
       } catch (_) {}
     }
     for (final mac in _scheduleBlocked.toList()) {
@@ -422,7 +455,7 @@ class AppState extends ChangeNotifier {
         blocked = {...blocked}..remove(mac);
         _scheduleBlocked.remove(mac);
         changed = true;
-        addEvent('schedule', 'الجدول رجّع النت لـ ${nameOf(mac)}');
+        addEvent('schedule', trf('الجدول رجّع النت لـ {0}', [nameOf(mac)]));
       } catch (_) {}
     }
     if (changed) await _saveScheduleBlocked();
@@ -527,13 +560,13 @@ class AppState extends ChangeNotifier {
     final level = ratio >= 1 ? 100 : (ratio >= 0.8 ? 80 : 0);
     if (level > sent) {
       storage.writeObject('usageAlert', {'period': period, 'level': level});
-      final msg = level == 100 ? 'الباقة خلصت حسب عدّاد التطبيق' : 'استهلكت 80% من الباقة (${fmtBytesShort(usedBytes)})';
+      final msg = level == 100 ? tr('الباقة خلصت حسب عدّاد التطبيق') : trf('استهلكت 80% من الباقة ({0})', [fmtBytesShort(usedBytes)]);
       addEvent('info', msg);
-      Notifier.show('استهلاك الباقة', msg, channel: 'usage');
+      Notifier.show(tr('استهلاك الباقة'), msg, channel: 'usage');
       remote.notify(msg);
       onAlert(msg);
     }
   }
 
-  static String fmtBytesShort(double b) => '${(b / (1024 * 1024 * 1024)).toStringAsFixed(1)} جيجا';
+  static String fmtBytesShort(double b) => trf('{0} جيجا', [(b / (1024 * 1024 * 1024)).toStringAsFixed(1)]);
 }

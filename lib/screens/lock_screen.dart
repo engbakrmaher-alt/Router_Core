@@ -6,6 +6,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:local_auth/local_auth.dart';
 
 import '../ui.dart';
+import '../l10n.dart';
 
 /// App lock: a 4-6 digit PIN, with fingerprint / face / Windows Hello if
 /// the device has it. The PIN is stored only as a salted hash.
@@ -47,7 +48,7 @@ class AppLock {
 
   static Future<bool> biometric() async {
     try {
-      return await _auth.authenticate(localizedReason: 'افتح Router Core');
+      return await _auth.authenticate(localizedReason: tr('افتح Router Core'));
     } catch (_) {
       return false;
     }
@@ -135,7 +136,7 @@ class _LockScreenState extends State<LockScreen> {
 
   Future<void> _digit(String d) async {
     if (_waitUntil != null && DateTime.now().isBefore(_waitUntil!)) {
-      setState(() => _error = 'استنى ${_waitUntil!.difference(DateTime.now()).inSeconds} ثانية');
+      setState(() => _error = trf('استنى {0} ثانية', [_waitUntil!.difference(DateTime.now()).inSeconds]));
       return;
     }
     if (_pin.length >= _len) return;
@@ -150,8 +151,8 @@ class _LockScreenState extends State<LockScreen> {
       _fails++;
       setState(() {
         _pin = '';
-        _error = 'الرقم السري غلط';
-        if (_fails >= 5) _waitUntil = DateTime.now().add(const Duration(seconds: 30));
+        _error = tr('الرقم السري غلط');
+        if (_fails >= 5) _waitUntil = DateTime.now().add(Duration(seconds: 30));
       });
     }
   }
@@ -164,14 +165,14 @@ class _LockScreenState extends State<LockScreen> {
           height: 76,
           child: Material(
             color: Colors.white.withValues(alpha: 0.08),
-            shape: const CircleBorder(),
+            shape: CircleBorder(),
             child: InkWell(
-              customBorder: const CircleBorder(),
+              customBorder: CircleBorder(),
               onTap: onTap ?? () => _digit(label),
               child: Center(
                 child: icon != null
                     ? Icon(icon, color: Colors.white, size: 28)
-                    : Text(label, style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w700)),
+                    : Text(label, style: TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w700)),
               ),
             ),
           ),
@@ -182,16 +183,16 @@ class _LockScreenState extends State<LockScreen> {
         child: Center(
           child: SingleChildScrollView(
             child: Column(children: [
-              const RouterCoreLogo(size: 72),
-              const SizedBox(height: 14),
-              const Text('ادخل الرقم السري', style: TextStyle(fontFamily: 'Amiri', fontSize: 26, color: Colors.white)),
-              const SizedBox(height: 16),
+              RouterCoreLogo(size: 72),
+              SizedBox(height: 14),
+              Text(tr('ادخل الرقم السري'), style: TextStyle(fontFamily: 'Amiri', fontSize: 26, color: Colors.white)),
+              SizedBox(height: 16),
               Row(mainAxisSize: MainAxisSize.min, children: [
                 for (var i = 0; i < _len; i++)
                   Container(
                     width: 14,
                     height: 14,
-                    margin: const EdgeInsets.symmetric(horizontal: 6),
+                    margin: EdgeInsets.symmetric(horizontal: 6),
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       color: i < _pin.length ? p.accent : Colors.white.withValues(alpha: 0.2),
@@ -205,21 +206,21 @@ class _LockScreenState extends State<LockScreen> {
               Directionality(
                 textDirection: TextDirection.ltr,
                 child: Column(children: [
-                  for (final row in const [['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9']])
+                  for (final row in [['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9']])
                     Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      padding: EdgeInsets.symmetric(vertical: 8),
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        for (final d in row) Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: key(d)),
+                        for (final d in row) Padding(padding: EdgeInsets.symmetric(horizontal: 12), child: key(d)),
                       ]),
                     ),
                   Row(mainAxisSize: MainAxisSize.min, children: [
                     Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: _bio ? key('', icon: Icons.fingerprint_rounded, onTap: _tryBio) : const SizedBox(width: 76),
+                      padding: EdgeInsets.symmetric(horizontal: 12),
+                      child: _bio ? key('', icon: Icons.fingerprint_rounded, onTap: _tryBio) : SizedBox(width: 76),
                     ),
-                    Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: key('0')),
+                    Padding(padding: EdgeInsets.symmetric(horizontal: 12), child: key('0')),
                     Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      padding: EdgeInsets.symmetric(horizontal: 12),
                       child: key('', icon: Icons.backspace_outlined, onTap: () {
                         if (_pin.isNotEmpty) setState(() => _pin = _pin.substring(0, _pin.length - 1));
                       }),

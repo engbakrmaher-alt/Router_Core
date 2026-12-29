@@ -7,6 +7,7 @@ import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 
 import 'router_adapter.dart';
+import '../l10n.dart';
 
 /// Adapter for the ZLT S50 4G router (e& / Etisalat Egypt, firmware 1.06.x).
 /// Protocol: POST JSON to /cgi-bin/http.cgi, each request has a numeric "cmd".
@@ -29,6 +30,7 @@ class ZltAdapter extends RouterAdapter {
   static const _cmdUrlFilter = 26;
   static const _cmdTimedRestart = 263;
   static const _cmdSignal = 205;
+  static const _cmdDeviceInfo = 207;
   static const _maxRules = 32;
   static const _appTag = 'RC';
 
@@ -50,8 +52,7 @@ class ZltAdapter extends RouterAdapter {
 
   static void _log(int cmd, String method, Object detail) {
     final t = DateTime.now();
-    final stamp = '${t.hour.toString().padLeft(2, '0')}:'
-        '${t.minute.toString().padLeft(2, '0')}:${t.second.toString().padLeft(2, '0')}';
+    final stamp = '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}:${t.second.toString().padLeft(2, '0')}';
     diagnostics.add('$stamp  cmd=$cmd $method  $detail');
     if (diagnostics.length > 40) diagnostics.removeAt(0);
   }
@@ -80,18 +81,18 @@ class ZltAdapter extends RouterAdapter {
             },
             body: jsonEncode(payload),
           )
-          .timeout(const Duration(seconds: 10));
+          .timeout(Duration(seconds: 10));
     } on TimeoutException {
       _log(payload['cmd'] as int? ?? -1, '${payload['method']}', 'timeout');
       throw RouterException(RouterErrorKind.unreachable,
-          'الراوتر مش بيرد. اتأكد إنك متوصل بشبكته.');
+          tr('الراوتر مش بيرد. اتأكد إنك متوصل بشبكته.'));
     } on SocketException catch (e) {
       _log(payload['cmd'] as int? ?? -1, '${payload['method']}', 'socket: ${e.message}');
       throw RouterException(RouterErrorKind.unreachable,
-          'مش قادر أوصل للراوتر على $host. اتأكد إنك متوصل بالواي فاي بتاعه.');
+          trf('مش قادر أوصل للراوتر على {0}. اتأكد إنك متوصل بالواي فاي بتاعه.', [host]));
     } on http.ClientException {
       throw RouterException(RouterErrorKind.unreachable,
-          'مش قادر أوصل للراوتر على $host.');
+          trf('مش قادر أوصل للراوتر على {0}.', [host]));
     }
 
     final cmd = payload['cmd'] as int? ?? -1;
@@ -101,7 +102,7 @@ class ZltAdapter extends RouterAdapter {
       decoded = jsonDecode(utf8.decode(resp.bodyBytes));
     } on FormatException {
       _log(cmd, method, 'HTTP ${resp.statusCode}, non-JSON reply');
-      throw RouterException(RouterErrorKind.failed, 'الراوتر رد برد غير مفهوم.');
+      throw RouterException(RouterErrorKind.failed, tr('الراوتر رد برد غير مفهوم.'));
     }
     if (decoded is Map) {
       final safe = {
@@ -111,12 +112,12 @@ class ZltAdapter extends RouterAdapter {
       _log(cmd, method, jsonEncode(safe));
     }
     if (decoded is! Map<String, dynamic>) {
-      throw RouterException(RouterErrorKind.failed, 'الراوتر رد برد غير مفهوم.');
+      throw RouterException(RouterErrorKind.failed, tr('الراوتر رد برد غير مفهوم.'));
     }
     if (decoded['message'] == 'NO_AUTH') {
       _sessionId = '';
       throw RouterException(RouterErrorKind.notAuthorized,
-          'الجلسة انتهت أو حد تاني دخل على الراوتر.');
+          tr('الجلسة انتهت أو حد تاني دخل على الراوتر.'));
     }
     return decoded;
   }
@@ -136,7 +137,7 @@ class ZltAdapter extends RouterAdapter {
     final pre = await _send({'cmd': _cmdNextLoginTime, 'sessionId': ''});
     final token = '${pre['token'] ?? ''}';
     if (token.isEmpty) {
-      throw RouterException(RouterErrorKind.failed, 'الراوتر مابعتش رمز الدخول.');
+      throw RouterException(RouterErrorKind.failed, tr('الراوتر مابعتش رمز الدخول.'));
     }
     // Seen on the device: "buffer" = failed logins since the last success,
     // "netx_login_time" = seconds since the last failure. After 3 failures the
@@ -148,7 +149,7 @@ class ZltAdapter extends RouterAdapter {
       final wait = lockSeconds - sinceFail;
       throw RouterException(
         RouterErrorKind.locked,
-        'الراوتر قافل الدخول مؤقتاً بعد $failed محاولات غلط. استنى ${_minutes(wait)} وجرب تاني.',
+        trf('الراوتر قافل الدخول مؤقتاً بعد {0} محاولات غلط. استنى {1} وجرب تاني.', [failed, _minutes(wait)]),
         waitSeconds: wait,
         attempts: failed,
       );
@@ -171,30 +172,28 @@ class ZltAdapter extends RouterAdapter {
       if (data['login_fail2'] == 'fail' || attempts >= 3) {
         throw RouterException(
           RouterErrorKind.locked,
-          'الراوتر قفل الدخول بعد $attempts محاولات. استنى ${_minutes(wait)} وجرب تاني.',
+          trf('الراوتر قفل الدخول بعد {0} محاولات. استنى {1} وجرب تاني.', [attempts, _minutes(wait)]),
           waitSeconds: wait,
           attempts: attempts,
         );
       }
       throw RouterException(
         RouterErrorKind.wrongPasswordOrBusy,
-        'الراوتر رفض الدخول (محاولة $attempts من 3). '
-        'يا إما الباسورد غلط، يا إما فيه حد داخل على صفحة الراوتر دلوقتي. '
-        'اقفل صفحة الراوتر من أي متصفح وجرب تاني.',
+        trf('الراوتر رفض الدخول (محاولة {0} من 3). يا إما الباسورد غلط، يا إما فيه حد داخل على صفحة الراوتر دلوقتي. اقفل صفحة الراوتر من أي متصفح وجرب تاني.', [attempts]),
         attempts: attempts,
       );
     }
     final sid = '${data['sessionId'] ?? ''}';
     if (data['success'] != true || sid.isEmpty) {
-      throw RouterException(RouterErrorKind.failed, 'الدخول فشل.');
+      throw RouterException(RouterErrorKind.failed, tr('الدخول فشل.'));
     }
     _sessionId = sid;
   }
 
   static String _minutes(int seconds) {
-    if (seconds <= 0) return 'شوية';
+    if (seconds <= 0) return tr('شوية');
     final m = (seconds / 60).ceil();
-    return m <= 1 ? 'دقيقة' : '$m دقايق';
+    return m <= 1 ? tr('دقيقة') : trf('{0} دقايق', [m]);
   }
 
   @override
@@ -225,7 +224,7 @@ class ZltAdapter extends RouterAdapter {
   Future<List<ConnectedDevice>> devices() async {
     final d = await _send({'cmd': _cmdDhcpClients});
     final list = d['dhcp_list_info'];
-    if (list is! List) return const [];
+    if (list is! List) return [];
     final result = <ConnectedDevice>[];
     for (final e in list) {
       if (e is! Map) continue;
@@ -273,11 +272,11 @@ class ZltAdapter extends RouterAdapter {
       'datas': rules,
     });
     if (saved['success'] != true) {
-      throw RouterException(RouterErrorKind.failed, 'حفظ قواعد الحظر فشل.');
+      throw RouterException(RouterErrorKind.failed, tr('حفظ قواعد الحظر فشل.'));
     }
     final applied = await _send({'cmd': _cmdApplyFilter, 'method': 'POST'});
     if (applied['success'] != true) {
-      throw RouterException(RouterErrorKind.failed, 'تطبيق قواعد الحظر فشل.');
+      throw RouterException(RouterErrorKind.failed, tr('تطبيق قواعد الحظر فشل.'));
     }
   }
 
@@ -334,7 +333,7 @@ class ZltAdapter extends RouterAdapter {
       'datas': {'macfilter': mode, 'maclist': macs},
     });
     if (d['success'] != true) {
-      throw RouterException(RouterErrorKind.failed, 'حفظ قائمة الواي فاي فشل.');
+      throw RouterException(RouterErrorKind.failed, tr('حفظ قائمة الواي فاي فشل.'));
     }
   }
 
@@ -383,18 +382,17 @@ class ZltAdapter extends RouterAdapter {
     final m = normalizeMac(mac);
     if (!await _isBlacklist()) {
       throw RouterException(RouterErrorKind.unsupported,
-          'الفلتر في الراوتر شغال بنظام "القائمة البيضاء". '
-          'غيّره لـ Blacklist من صفحة الراوتر الأول.');
+          tr('الفلتر في الراوتر شغال بنظام "القائمة البيضاء". غيّره لـ Blacklist من صفحة الراوتر الأول.'));
     }
     final rules = await _rules();
     var added = 0;
     // Block both IPv4 and IPv6, otherwise the device keeps internet on the other.
-    for (final ip in const ['IPV4', 'IPV6']) {
+    for (final ip in ['IPV4', 'IPV6']) {
       final exists = rules.any((r) => r['mac'] == m && r['ippro'] == ip);
       if (!exists) {
         if (rules.length >= _maxRules) {
           throw RouterException(RouterErrorKind.failed,
-              'الراوتر مايسمحش بأكتر من $_maxRules قاعدة حظر.');
+              trf('الراوتر مايسمحش بأكتر من {0} قاعدة حظر.', [_maxRules]));
         }
         rules.add({
           'enableLink': false,
@@ -435,7 +433,7 @@ class ZltAdapter extends RouterAdapter {
   Future<List<UrlRule>> urlRules() async {
     final d = await _send({'cmd': _cmdUrlFilter, 'getfun': true});
     return [
-      for (final r in (d['datas'] as List? ?? const []))
+      for (final r in (d['datas'] as List? ?? []))
         if (r is Map)
           UrlRule(
             url: '${r['url'] ?? ''}',
@@ -450,7 +448,7 @@ class ZltAdapter extends RouterAdapter {
   @override
   Future<void> saveUrlRules(List<UrlRule> rules) async {
     if (rules.length > 32) {
-      throw RouterException(RouterErrorKind.failed, 'الراوتر بيقبل 32 قاعدة بس. امسح شوية الأول.');
+      throw RouterException(RouterErrorKind.failed, tr('الراوتر بيقبل 32 قاعدة بس. امسح شوية الأول.'));
     }
     final d = await _send({
       'cmd': _cmdUrlFilter,
@@ -461,7 +459,7 @@ class ZltAdapter extends RouterAdapter {
           {'enableLink': false, 'remark': r.remark, 'ippro': r.ipVersion, 'url': r.url, 'enableRule': r.enabled}
       ],
     });
-    if (d['success'] != true) throw RouterException(RouterErrorKind.failed, 'الراوتر رفض قايمة المواقع');
+    if (d['success'] != true) throw RouterException(RouterErrorKind.failed, tr('الراوتر رفض قايمة المواقع'));
     await _send({'cmd': _cmdApplyFilter, 'method': 'POST'});
   }
 
@@ -493,13 +491,38 @@ class ZltAdapter extends RouterAdapter {
           }
         : {'cmd': _cmdTimedRestart, 'method': 'POST', 'timrRestartSwitch': '0'};
     final d = await _send(body);
-    if (d['success'] != true) throw RouterException(RouterErrorKind.failed, 'الراوتر رفض ميعاد الريستارت');
+    if (d['success'] != true) throw RouterException(RouterErrorKind.failed, tr('الراوتر رفض ميعاد الريستارت'));
   }
 
   // ----------------------------------------------------- traffic/signal
 
   static double _dbl(Object? v) => double.tryParse('${v ?? ''}') ?? 0;
   static int? _intOrNull(Object? v) => int.tryParse('${v ?? ''}'.trim());
+
+  static int? _kb(Object? v) => int.tryParse(RegExp(r'\d+').firstMatch('${v ?? ''}')?.group(0) ?? '');
+
+  /// cmd 207. Only safe fields are read: no IMEI, phone number or serials.
+  @override
+  Future<SystemInfo> systemInfo() async {
+    final d = await _send({'cmd': _cmdDeviceInfo});
+    final memParts = '${d['memory'] ?? ''}'.split(',');
+    final temps = <double>[
+      for (final v in ['${d['device_temperature'] ?? ''}', ...'${d['temp_list'] ?? ''}'.split(RegExp(r'[,;\s]+'))])
+        if (double.tryParse(v.replaceAll(RegExp(r'[^0-9.]'), '')) != null) double.parse(v.replaceAll(RegExp(r'[^0-9.]'), '')),
+    ];
+    final model = '${d['real_device'] ?? d['board_type'] ?? ''}'.trim();
+    final maker = '${d['device_maker'] ?? ''}'.trim();
+    return SystemInfo(
+      maker: maker.isNotEmpty ? maker : 'ZLT',
+      model: model.isNotEmpty ? model : modelName,
+      firmware: '${d['real_fwversion'] ?? d['fake_version'] ?? ''}',
+      uptimeSeconds: double.tryParse('${d['uptime'] ?? ''}')?.round(),
+      cpuPercent: double.tryParse('${d['cpu_usage'] ?? ''}'),
+      memTotalKb: memParts.isNotEmpty ? _kb(memParts.first) : null,
+      memFreeKb: _kb(d['memoryFree']) ?? (memParts.length > 1 ? _kb(memParts[1]) : null),
+      temperatureC: temps.isEmpty ? null : temps.reduce((a, b) => a > b ? a : b),
+    );
+  }
 
   @override
   Future<WanTraffic> traffic() async {
@@ -561,7 +584,7 @@ class ZltAdapter extends RouterAdapter {
       'authenticationType': w.authType,
     });
     if ('${d['message']}' != '0' && d['success'] != true) {
-      throw RouterException(RouterErrorKind.failed, 'حفظ إعدادات الواي فاي فشل.');
+      throw RouterException(RouterErrorKind.failed, tr('حفظ إعدادات الواي فاي فشل.'));
     }
   }
 
@@ -576,23 +599,23 @@ class ZltAdapter extends RouterAdapter {
       'ussd_code': code,
     });
     if ('${sent['message']}' == '507') {
-      throw RouterException(RouterErrorKind.failed, 'الشبكة مارديتش في الوقت. جرب تاني.');
+      throw RouterException(RouterErrorKind.failed, tr('الشبكة مارديتش في الوقت. جرب تاني.'));
     }
     if ('${sent['message']}' != '0') {
-      throw RouterException(RouterErrorKind.failed, 'الكود مااتبعتش. اتأكد إن الشريحة شغالة.');
+      throw RouterException(RouterErrorKind.failed, tr('الكود مااتبعتش. اتأكد إن الشريحة شغالة.'));
     }
     // The network answers a few seconds later; ask a few times like the web page does.
     for (var i = 0; i < 5; i++) {
-      await Future<void>.delayed(const Duration(seconds: 3));
+      await Future<void>.delayed(Duration(seconds: 3));
       final r = await _send({'cmd': _cmdUssd});
       final msg = '${r['message'] ?? ''}';
       if (msg == '506') {
-        throw RouterException(RouterErrorKind.failed, 'الكود ده مش شغال على الشريحة.');
+        throw RouterException(RouterErrorKind.failed, tr('الكود ده مش شغال على الشريحة.'));
       }
       if (msg.isEmpty || msg == 'null' || msg == '507' || msg == '0') continue;
       return UssdReply(_decodeUssd(msg), '${r['need_reply']}' == '1');
     }
-    throw RouterException(RouterErrorKind.failed, 'الشبكة مارديتش في الوقت. جرب تاني.');
+    throw RouterException(RouterErrorKind.failed, tr('الشبكة مارديتش في الوقت. جرب تاني.'));
   }
 
   @override
@@ -660,5 +683,5 @@ class ZltAdapter extends RouterAdapter {
 class _WifiFilter {
   final String mode; // close | allow | deny
   final List<Map<String, dynamic>> macs;
-  _WifiFilter(this.mode, this.macs);
+  const _WifiFilter(this.mode, this.macs);
 }

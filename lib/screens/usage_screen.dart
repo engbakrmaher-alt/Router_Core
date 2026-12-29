@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../ui.dart';
 import 'common.dart';
 import 'ussd_screen.dart';
+import '../l10n.dart';
 
 class UsageScreen extends StatelessWidget {
   const UsageScreen({super.key});
@@ -26,11 +27,11 @@ class UsageScreen extends StatelessWidget {
     final sig = s.signal;
 
     return SubPage(
-      title: 'استهلاك الباقة',
-      body: ListView(padding: const EdgeInsets.only(bottom: 30), children: [
-        PageHeading('استهلاك', 'الأرقام من عدّاد الراوتر نفسه، فبتشمل كل الأجهزة.', highlight: 'الباقة'),
+      title: tr('استهلاك الباقة'),
+      body: ListView(padding: EdgeInsets.only(bottom: 30), children: [
+        PageHeading(tr('استهلاك'), tr('الأرقام من عدّاد الراوتر نفسه، فبتشمل كل الأجهزة.'), highlight: tr('الباقة')),
         AppCard(
-          padding: const EdgeInsets.all(22),
+          padding: EdgeInsets.all(22),
           child: Column(children: [
             SizedBox(
               width: 190,
@@ -47,44 +48,44 @@ class UsageScreen extends StatelessWidget {
                 ),
                 Column(mainAxisSize: MainAxisSize.min, children: [
                   Text(fmtBytes(used), style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: p.text)),
-                  Text(quota > 0 ? 'من ${quota.toStringAsFixed(quota % 1 == 0 ? 0 : 1)} ج.ب' : 'حدد حجم باقتك',
+                  Text(quota > 0 ? trf('من {0} ج.ب', [quota.toStringAsFixed(quota % 1 == 0 ? 0 : 1)]) : tr('حدد حجم باقتك'),
                       style: TextStyle(color: p.muted)),
                   if (quota > 0)
                     Text('${(ratio * 100).toStringAsFixed(0)}%', style: TextStyle(color: color, fontWeight: FontWeight.w800)),
                 ]),
               ]),
             ),
-            const SizedBox(height: 16),
-            Text('الدورة: ${start.day}/${start.month} ← ${end.day}/${end.month}  •  فاضل $daysLeft يوم',
+            SizedBox(height: 16),
+            Text(trf('الدورة: {0}/{1} ← {2}/{3}  •  فاضل {4} يوم', [start.day, start.month, end.day, end.month, daysLeft]),
                 style: TextStyle(color: p.muted, fontSize: 13)),
             if (quota > 0 && ratio > 0.8) ...[
-              const SizedBox(height: 10),
-              Pill('قربت تخلص الباقة', p.danger, icon: Icons.warning_amber_rounded),
+              SizedBox(height: 10),
+              Pill(tr('قربت تخلص الباقة'), p.danger, icon: Icons.warning_amber_rounded),
             ],
           ]),
         ),
         Row(children: [
-          Expanded(child: _tile(context, 'متوسط يومي', fmtBytes(perDay), const EdgeInsetsDirectional.fromSTEB(16, 6, 6, 6))),
-          Expanded(child: _tile(context, 'متوقع للشهر', fmtBytes(projected), const EdgeInsetsDirectional.fromSTEB(6, 6, 16, 6))),
+          Expanded(child: _tile(context, tr('متوسط يومي'), fmtBytes(perDay), EdgeInsetsDirectional.fromSTEB(16, 6, 6, 6))),
+          Expanded(child: _tile(context, tr('متوقع للشهر'), fmtBytes(projected), EdgeInsetsDirectional.fromSTEB(6, 6, 16, 6))),
         ]),
         if (sig != null)
           Row(children: [
             Expanded(
-                child: _tile(context, 'تحميل (عداد الراوتر)', fmtBytes(sig.flowDownMb * 1024 * 1024),
-                    const EdgeInsetsDirectional.fromSTEB(16, 6, 6, 6))),
+                child: _tile(context, tr('تحميل (عداد الراوتر)'), fmtBytes(sig.flowDownMb * 1024 * 1024),
+                    EdgeInsetsDirectional.fromSTEB(16, 6, 6, 6))),
             Expanded(
-                child: _tile(context, 'رفع (عداد الراوتر)', fmtBytes(sig.flowUpMb * 1024 * 1024),
-                    const EdgeInsetsDirectional.fromSTEB(6, 6, 16, 6))),
+                child: _tile(context, tr('رفع (عداد الراوتر)'), fmtBytes(sig.flowUpMb * 1024 * 1024),
+                    EdgeInsetsDirectional.fromSTEB(6, 6, 16, 6))),
           ]),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
-          child: PrimaryButton(label: 'حدد الباقة ويوم التجديد', icon: Icons.edit_calendar_rounded, onPressed: () => _plan(context)),
+          padding: EdgeInsets.fromLTRB(16, 12, 16, 6),
+          child: PrimaryButton(label: tr('حدد الباقة ويوم التجديد'), icon: Icons.edit_calendar_rounded, onPressed: () => _plan(context)),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+          padding: EdgeInsets.fromLTRB(16, 6, 16, 6),
           child: PrimaryButton(
             outlined: true,
-            label: 'اعرف رصيدك الحقيقي من الشركة',
+            label: tr('اعرف رصيدك الحقيقي من الشركة'),
             icon: Icons.dialpad_rounded,
             onPressed: () => Navigator.of(context)
                 .push(MaterialPageRoute(builder: (_) => AppScope(state: s, child: UssdScreen(guard: s)))),
@@ -92,16 +93,15 @@ class UsageScreen extends StatelessWidget {
         ),
         TextButton(
           onPressed: () async {
-            final ok = await confirmDialog(context, 'تصفير العداد؟', 'هنبدأ نعد الاستهلاك من الصفر من دلوقتي.');
+            final ok = await confirmDialog(context, tr('تصفير العداد؟'), tr('هنبدأ نعد الاستهلاك من الصفر من دلوقتي.'));
             if (ok == true) await s.resetUsage();
           },
-          child: Text('صفّر العداد', style: TextStyle(color: p.muted)),
+          child: Text(tr('صفّر العداد'), style: TextStyle(color: p.muted)),
         ),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
+          padding: EdgeInsets.symmetric(horizontal: 20),
           child: Text(
-            'الحساب تقريبي: بيبدأ من أول مرة فتحت فيها التطبيق في الدورة دي. '
-            'استهلاك كل جهاز لوحده مش متاح من الراوتر ده.',
+            tr('الحساب تقريبي: بيبدأ من أول مرة فتحت فيها التطبيق في الدورة دي. استهلاك كل جهاز لوحده مش متاح من الراوتر ده.'),
             style: TextStyle(color: p.muted, fontSize: 12, height: 1.6),
           ),
         ),
@@ -115,7 +115,7 @@ class UsageScreen extends StatelessWidget {
       margin: m,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(label, style: TextStyle(color: p.muted, fontSize: 12.5)),
-        const SizedBox(height: 4),
+        SizedBox(height: 4),
         Text(value, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: p.text)),
       ]),
     );
@@ -128,23 +128,23 @@ class UsageScreen extends StatelessWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('باقتك'),
+        title: Text(tr('باقتك')),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           TextField(
             controller: gb,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: const InputDecoration(labelText: 'حجم الباقة بالجيجا', suffixText: 'GB'),
+            keyboardType: TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(labelText: tr('حجم الباقة بالجيجا'), suffixText: 'GB'),
           ),
-          const SizedBox(height: 10),
+          SizedBox(height: 10),
           TextField(
             controller: day,
             keyboardType: TextInputType.number,
-            decoration: const InputDecoration(labelText: 'يوم التجديد في الشهر (1-28)'),
+            decoration: InputDecoration(labelText: tr('يوم التجديد في الشهر (1-28)')),
           ),
         ]),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('إلغاء')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('حفظ')),
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('إلغاء'))),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('حفظ'))),
         ],
       ),
     );

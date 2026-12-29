@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../router/router_adapter.dart';
 import '../ui.dart';
 import 'common.dart';
+import '../l10n.dart';
 
 /// Block websites for the whole network, using the router's URL filter.
 class SitesScreen extends StatefulWidget {
@@ -17,12 +18,12 @@ class _SitesScreenState extends State<SitesScreen> {
   String? _error;
   bool _saving = false;
 
-  static const _presets = {
-    'فيسبوك': ['facebook.com', 'm.facebook.com', 'fbcdn.net'],
-    'تيك توك': ['tiktok.com', 'tiktokv.com', 'tiktokcdn.com'],
-    'إنستجرام': ['instagram.com', 'cdninstagram.com'],
-    'يوتيوب': ['youtube.com', 'googlevideo.com', 'ytimg.com'],
-    'ببجي': ['pubgmobile.com', 'igamecj.com'],
+  static Map<String, List<String>> get _presets => {
+    tr('فيسبوك'): ['facebook.com', 'm.facebook.com', 'fbcdn.net'],
+    tr('تيك توك'): ['tiktok.com', 'tiktokv.com', 'tiktokcdn.com'],
+    tr('إنستجرام'): ['instagram.com', 'cdninstagram.com'],
+    tr('يوتيوب'): ['youtube.com', 'googlevideo.com', 'ytimg.com'],
+    tr('ببجي'): ['pubgmobile.com', 'igamecj.com'],
   };
 
   @override
@@ -73,17 +74,17 @@ class _SitesScreenState extends State<SitesScreen> {
     for (final raw in sites) {
       final site = _norm(raw);
       if (site.isEmpty || !site.contains('.')) continue;
-      for (final v in const ['IPV4', 'IPV6']) {
+      for (final v in ['IPV4', 'IPV6']) {
         if (have.add('$site|$v')) cur.add(UrlRule(url: site, ipVersion: v, remark: 'RC'));
       }
     }
-    await _save(cur, 'اتحجب: $label');
+    await _save(cur, trf('اتحجب: {0}', [label]));
   }
 
   Future<void> _remove(String site) async {
-    final ok = await confirmDialog(context, 'فك الحجب؟', 'الموقع $site هيرجع يفتح لكل الأجهزة.');
+    final ok = await confirmDialog(context, tr('فك الحجب؟'), trf('الموقع {0} هيرجع يفتح لكل الأجهزة.', [site]));
     if (ok != true) return;
-    await _save([for (final r in _rules!) if (_norm(r.url) != site) r], 'اتفك الحجب عن $site');
+    await _save([for (final r in _rules!) if (_norm(r.url) != site) r], trf('اتفك الحجب عن {0}', [site]));
   }
 
   Future<void> _addDialog() async {
@@ -91,17 +92,17 @@ class _SitesScreenState extends State<SitesScreen> {
     final r = await showDialog<String>(
       context: context,
       builder: (d) => AlertDialog(
-        title: const Text('احجب موقع'),
+        title: Text(tr('احجب موقع')),
         content: TextField(
           controller: c,
           autofocus: true,
           keyboardType: TextInputType.url,
           textDirection: TextDirection.ltr,
-          decoration: const InputDecoration(labelText: 'عنوان الموقع', hintText: 'example.com'),
+          decoration: InputDecoration(labelText: tr('عنوان الموقع'), hintText: 'example.com'),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(d), child: const Text('إلغاء')),
-          FilledButton(onPressed: () => Navigator.pop(d, c.text), child: const Text('احجب')),
+          TextButton(onPressed: () => Navigator.pop(d), child: Text(tr('إلغاء'))),
+          FilledButton(onPressed: () => Navigator.pop(d, c.text), child: Text(tr('احجب'))),
         ],
       ),
     );
@@ -114,15 +115,15 @@ class _SitesScreenState extends State<SitesScreen> {
     final sites = _bySite;
     final used = _rules?.length ?? 0;
     return SubPage(
-      title: 'حجب المواقع',
-      body: ListView(padding: const EdgeInsets.only(bottom: 30), children: [
-        PageHeading('حجب', 'المواقع دي مش هتفتح على أي جهاز في الشبكة. الحجب من الراوتر نفسه.', highlight: 'المواقع'),
+      title: tr('حجب المواقع'),
+      body: ListView(padding: EdgeInsets.only(bottom: 30), children: [
+        PageHeading(tr('حجب'), tr('المواقع دي مش هتفتح على أي جهاز في الشبكة. الحجب من الراوتر نفسه.'), highlight: tr('المواقع')),
         if (_error != null) ErrorBox(_error!, onRetry: _load),
-        if (_rules == null && _error == null) const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator())),
+        if (_rules == null && _error == null) Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator())),
         if (_rules != null) ...[
-          const SectionTitle('حجب سريع'),
+          SectionTitle(tr('حجب سريع')),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: EdgeInsets.symmetric(horizontal: 16),
             child: Wrap(spacing: 8, runSpacing: 8, children: [
               for (final e in _presets.entries)
                 ActionChip(
@@ -132,15 +133,15 @@ class _SitesScreenState extends State<SitesScreen> {
                 ),
             ]),
           ),
-          SectionTitle('المحجوب دلوقتي (${sites.length})',
-              trailing: Text('$used / 32 قاعدة', style: TextStyle(color: used > 28 ? p.danger : p.muted, fontSize: 12))),
-          if (sites.isEmpty) AppCard(child: Text('مفيش مواقع محجوبة', style: TextStyle(color: p.muted))),
+          SectionTitle(trf('المحجوب دلوقتي ({0})', [sites.length]),
+              trailing: Text(trf('{0} / 32 قاعدة', [used]), style: TextStyle(color: used > 28 ? p.danger : p.muted, fontSize: 12))),
+          if (sites.isEmpty) AppCard(child: Text(tr('مفيش مواقع محجوبة'), style: TextStyle(color: p.muted))),
           for (final e in sites.entries)
             AppCard(
-              padding: const EdgeInsets.fromLTRB(14, 8, 6, 8),
+              padding: EdgeInsets.fromLTRB(14, 8, 6, 8),
               child: Row(children: [
                 IconTile(Icons.public_off_rounded, color: p.danger, size: 40),
-                const SizedBox(width: 12),
+                SizedBox(width: 12),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(e.key, textDirection: TextDirection.ltr, style: TextStyle(fontWeight: FontWeight.w800, color: p.text)),
@@ -149,21 +150,20 @@ class _SitesScreenState extends State<SitesScreen> {
                   ]),
                 ),
                 IconButton(
-                  tooltip: 'فك الحجب',
+                  tooltip: tr('فك الحجب'),
                   onPressed: _saving ? null : () => _remove(e.key),
                   icon: Icon(Icons.delete_outline_rounded, color: p.danger),
                 ),
               ]),
             ),
           Padding(
-            padding: const EdgeInsets.all(16),
-            child: PrimaryButton(label: 'احجب موقع', icon: Icons.add_rounded, busy: _saving, onPressed: _addDialog),
+            padding: EdgeInsets.all(16),
+            child: PrimaryButton(label: tr('احجب موقع'), icon: Icons.add_rounded, busy: _saving, onPressed: _addDialog),
           ),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
+            padding: EdgeInsets.symmetric(horizontal: 20),
             child: Text(
-              'الحجب بيشتغل على كل الأجهزة. بعض التطبيقات بتستخدم عناوين كتير، فممكن تحتاج تحجب أكتر من عنوان. '
-              'الحجب بيأثر على الشبكة كلها، فلو الراوتر مشترك اتفق مع الباقيين الأول.',
+              tr('الحجب بيشتغل على كل الأجهزة. بعض التطبيقات بتستخدم عناوين كتير، فممكن تحتاج تحجب أكتر من عنوان. الحجب بيأثر على الشبكة كلها، فلو الراوتر مشترك اتفق مع الباقيين الأول.'),
               style: TextStyle(color: p.muted, fontSize: 12, height: 1.6),
             ),
           ),

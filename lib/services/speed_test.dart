@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:http/http.dart' as http;
+import '../l10n.dart';
 
 class SpeedResult {
   final double pingMs;
@@ -23,7 +24,7 @@ class SpeedTest {
       var best = double.infinity;
       for (var i = 0; i < 5; i++) {
         final sw = Stopwatch()..start();
-        await client.get(Uri.parse('$_base/__down?bytes=0')).timeout(const Duration(seconds: 8));
+        await client.get(Uri.parse('$_base/__down?bytes=0')).timeout(Duration(seconds: 8));
         sw.stop();
         if (sw.elapsedMilliseconds < best) best = sw.elapsedMilliseconds.toDouble();
         onProgress('ping', (i + 1) / 5);
@@ -33,10 +34,10 @@ class SpeedTest {
       onProgress('down', 0);
       const downBytes = 25000000;
       final req = http.Request('GET', Uri.parse('$_base/__down?bytes=$downBytes'));
-      final res = await client.send(req).timeout(const Duration(seconds: 10));
+      final res = await client.send(req).timeout(Duration(seconds: 10));
       var got = 0;
       final sw = Stopwatch()..start();
-      await for (final chunk in res.stream.timeout(const Duration(seconds: 20))) {
+      await for (final chunk in res.stream.timeout(Duration(seconds: 20))) {
         got += chunk.length;
         onProgress('down', got / downBytes);
         if (sw.elapsed.inSeconds > 15) break; // slow line: stop early
@@ -49,16 +50,16 @@ class SpeedTest {
       const upBytes = 5000000;
       final body = List<int>.filled(upBytes, 48);
       final sw2 = Stopwatch()..start();
-      await client.post(Uri.parse('$_base/__up'), body: body).timeout(const Duration(seconds: 40));
+      await client.post(Uri.parse('$_base/__up'), body: body).timeout(Duration(seconds: 40));
       sw2.stop();
       final up = upBytes * 8 / (sw2.elapsedMicroseconds / 1e6) / 1e6;
       onProgress('up', 1);
 
       return SpeedResult(best, down, up, (got + upBytes) / 1e6);
     } on TimeoutException {
-      throw 'الاختبار أخد وقت طويل. النت ضعيف أو مقطوع.';
+      throw tr('الاختبار أخد وقت طويل. النت ضعيف أو مقطوع.');
     } catch (e) {
-      throw 'الاختبار فشل: مش قادر أوصل لسيرفر القياس.';
+      throw tr('الاختبار فشل: مش قادر أوصل لسيرفر القياس.');
     } finally {
       client.close();
     }

@@ -4,9 +4,12 @@ import '../router/router_adapter.dart';
 import '../services/updater.dart';
 import '../state.dart';
 import '../storage.dart';
+import '../l10n.dart';
+import '../prefs.dart';
 import '../ui.dart';
 import 'common.dart';
 import 'dashboard_screen.dart';
+import 'destinations.dart';
 import 'devices_screen.dart';
 import 'family_screen.dart';
 import 'login_screen.dart';
@@ -39,12 +42,12 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       onSessionLost: _sessionLost,
       onAlert: (m) => _messenger.currentState?.showSnackBar(SnackBar(
         content: Row(children: [
-          const Icon(Icons.notifications_active_rounded, color: Colors.white),
-          const SizedBox(width: 10),
+          Icon(Icons.notifications_active_rounded, color: Colors.white),
+          SizedBox(width: 10),
           Expanded(child: Text(m)),
         ]),
-        duration: const Duration(seconds: 6),
-        action: SnackBarAction(label: 'شوف', textColor: Colors.white, onPressed: () => _go(1)),
+        duration: Duration(seconds: 6),
+        action: SnackBarAction(label: tr('شوف'), textColor: Colors.white, onPressed: () => _go(1)),
       )),
     )..start();
     _checkUpdateQuietly();
@@ -55,13 +58,13 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       final u = await Updater.check();
       if (u == null || !mounted) return;
       _messenger.currentState?.showSnackBar(SnackBar(
-        content: Text('في تحديث جديد ${u.tag}'),
-        duration: const Duration(seconds: 8),
+        content: Text(trf('في تحديث جديد {0}', [u.tag])),
+        duration: Duration(seconds: 8),
         action: SnackBarAction(
-          label: 'حدّث',
+          label: tr('حدّث'),
           textColor: Colors.white,
           onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-            builder: (_) => AppScope(state: _state, child: const SettingsScreen(openUpdate: true)),
+            builder: (_) => AppScope(state: _state, child: SettingsScreen(openUpdate: true)),
           )),
         ),
       ));
@@ -87,51 +90,174 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     super.dispose();
   }
 
+  final _scaffold = GlobalKey<ScaffoldState>();
+
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
+    ShellNav.goTab = _go;
+    ShellNav.openMenu = () => _scaffold.currentState?.openDrawer();
     final pages = [
       DashboardScreen(onOpenTab: _go),
-      const DevicesScreen(),
-      const MapScreen(),
-      const FamilyScreen(),
-      const SecurityScreen(),
+      DevicesScreen(),
+      MapScreen(),
+      FamilyScreen(),
+      SecurityScreen(),
     ];
+    final wide = MediaQuery.of(context).size.width >= 900;
+    ShellNav.wide = wide;
+    final tabs = mainTabs();
     return AppScope(
       state: _state,
       child: ScaffoldMessenger(
         key: _messenger,
         child: Scaffold(
-          body: IndexedStack(index: _tab, children: pages),
-          bottomNavigationBar: NavigationBarTheme(
-            data: NavigationBarThemeData(
-              backgroundColor: p.card,
-              indicatorColor: p.accentSoft,
-              labelTextStyle: WidgetStateProperty.resolveWith((s) => TextStyle(
-                    fontFamily: 'Tajawal',
-                    fontSize: 12,
-                    fontWeight: s.contains(WidgetState.selected) ? FontWeight.w800 : FontWeight.w500,
-                    color: s.contains(WidgetState.selected) ? p.primary : p.muted,
-                  )),
-              iconTheme: WidgetStateProperty.resolveWith(
-                  (s) => IconThemeData(color: s.contains(WidgetState.selected) ? p.primary : p.muted)),
-            ),
-            child: NavigationBar(
-              selectedIndex: _tab,
-              onDestinationSelected: _go,
-              height: 68,
-              destinations: const [
-                NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded), label: 'الرئيسية'),
-                NavigationDestination(icon: Icon(Icons.devices_outlined), selectedIcon: Icon(Icons.devices_rounded), label: 'الأجهزة'),
-                NavigationDestination(icon: Icon(Icons.hub_outlined), selectedIcon: Icon(Icons.hub_rounded), label: 'الخريطة'),
-                NavigationDestination(
-                    icon: Icon(Icons.family_restroom_outlined), selectedIcon: Icon(Icons.family_restroom_rounded), label: 'العيلة'),
-                NavigationDestination(icon: Icon(Icons.shield_outlined), selectedIcon: Icon(Icons.shield_rounded), label: 'الأمان'),
-              ],
-            ),
-          ),
+          key: _scaffold,
+          drawer: wide ? null : Drawer(backgroundColor: p.card, child: SideMenu(selected: _tab, onTab: _go, inDrawer: true)),
+          body: wide
+              ? Row(children: [
+                  SideMenu(selected: _tab, onTab: _go),
+                  Expanded(child: IndexedStack(index: _tab, children: pages)),
+                ])
+              : IndexedStack(index: _tab, children: pages),
+          bottomNavigationBar: wide
+              ? null
+              : NavigationBarTheme(
+                  data: NavigationBarThemeData(
+                    backgroundColor: p.card,
+                    indicatorColor: p.accentSoft,
+                    labelTextStyle: WidgetStateProperty.resolveWith((st) => TextStyle(
+                          fontFamily: 'Tajawal',
+                          fontSize: 12,
+                          fontWeight: st.contains(WidgetState.selected) ? FontWeight.w800 : FontWeight.w500,
+                          color: st.contains(WidgetState.selected) ? p.primary : p.muted,
+                        )),
+                    iconTheme: WidgetStateProperty.resolveWith(
+                        (st) => IconThemeData(color: st.contains(WidgetState.selected) ? p.primary : p.muted)),
+                  ),
+                  child: NavigationBar(
+                    selectedIndex: _tab,
+                    onDestinationSelected: _go,
+                    height: 68,
+                    destinations: [
+                      for (final (i, t) in tabs.indexed)
+                        NavigationDestination(
+                          icon: Icon(t.icon),
+                          label: switch (i) {
+                            2 => L('الخريطة', 'Map'),
+                            3 => L('العيلة', 'Family'),
+                            4 => L('الأمان', 'Security'),
+                            _ => t.title,
+                          },
+                        ),
+                    ],
+                  ),
+                ),
         ),
       ),
+    );
+  }
+}
+
+/// Collapsible side menu: main tabs and every tool. On wide screens it sits
+/// beside the content; on phones it opens as a drawer.
+class SideMenu extends StatelessWidget {
+  final int selected;
+  final void Function(int) onTab;
+  final bool inDrawer;
+  const SideMenu({super.key, required this.selected, required this.onTab, this.inDrawer = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    final s = AppScope.of(context);
+    return ValueListenableBuilder<bool>(
+      valueListenable: Prefs.railExpanded,
+      builder: (context, expandedPref, _) {
+        final expanded = inDrawer || expandedPref;
+        Widget item(Destination d, {bool active = false}) {
+          final tile = InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: () {
+              if (inDrawer) Navigator.of(context).pop();
+              if (d.tab != null) {
+                onTab(d.tab!);
+              } else {
+                d.open(context);
+              }
+            },
+            child: Container(
+              height: 46,
+              padding: EdgeInsets.symmetric(horizontal: expanded ? 14 : 0),
+              decoration: BoxDecoration(
+                color: active ? p.accentSoft : Colors.transparent,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Row(mainAxisAlignment: expanded ? MainAxisAlignment.start : MainAxisAlignment.center, children: [
+                Icon(d.icon, color: active ? p.primary : p.muted, size: 22),
+                if (expanded) ...[
+                  SizedBox(width: 12),
+                  Expanded(
+                    child: Text(d.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: active ? p.primary : p.text, fontWeight: active ? FontWeight.w800 : FontWeight.w600)),
+                  ),
+                ],
+              ]),
+            ),
+          );
+          return Padding(
+            padding: EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+            child: expanded ? tile : Tooltip(message: d.title, child: tile),
+          );
+        }
+
+        final tools = [for (final d in toolPages(s)) if (!d.proOnly || Prefs.pro.value) d];
+        return AnimatedContainer(
+          duration: Duration(milliseconds: 200),
+          width: inDrawer ? null : (expanded ? 250 : 76),
+          decoration: BoxDecoration(
+            color: p.card,
+            border: inDrawer ? null : BorderDirectional(end: BorderSide(color: p.border)),
+          ),
+          child: SafeArea(
+            child: Column(children: [
+              Padding(
+                padding: EdgeInsets.fromLTRB(14, 16, 14, 12),
+                child: Row(mainAxisAlignment: expanded ? MainAxisAlignment.start : MainAxisAlignment.center, children: [
+                  RouterCoreLogo(size: 36),
+                  if (expanded) ...[
+                    SizedBox(width: 10),
+                    Expanded(child: Text('Router Core', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18, color: p.text))),
+                  ],
+                ]),
+              ),
+              Expanded(
+                child: ListView(padding: EdgeInsets.zero, children: [
+                  for (final d in mainTabs()) item(d, active: d.tab == selected),
+                  Padding(padding: EdgeInsets.symmetric(horizontal: 18, vertical: 8), child: Divider(color: p.border)),
+                  for (final d in tools) item(d),
+                ]),
+              ),
+              if (!inDrawer)
+                IconButton(
+                  tooltip: expanded ? L('صغّر القائمة', 'Collapse menu') : L('كبّر القائمة', 'Expand menu'),
+                  onPressed: () {
+                    Prefs.railExpanded.value = !Prefs.railExpanded.value;
+                    Prefs.save();
+                  },
+                  icon: Icon(
+                    expanded ? Icons.keyboard_double_arrow_left_rounded : Icons.keyboard_double_arrow_right_rounded,
+                    color: p.muted,
+                    textDirection: Directionality.of(context),
+                  ),
+                ),
+              SizedBox(height: 8),
+            ]),
+          ),
+        );
+      },
     );
   }
 }
@@ -146,17 +272,17 @@ class EventsButton extends StatelessWidget {
     final p = context.pal;
     final recent = s.events.where((e) => DateTime.now().difference(e.at).inHours < 24).length;
     return IconButton(
-      tooltip: 'التنبيهات',
+      tooltip: tr('التنبيهات'),
       onPressed: () => showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
-        builder: (c) => AppScope(state: s, child: const _EventsSheet()),
+        builder: (c) => AppScope(state: s, child: _EventsSheet()),
       ),
       icon: Badge(
         isLabelVisible: recent > 0,
         backgroundColor: p.accent,
-        label: Text('$recent', style: const TextStyle(color: Colors.black, fontSize: 10)),
-        child: const Icon(Icons.notifications_none_rounded),
+        label: Text('$recent', style: TextStyle(color: Colors.black, fontSize: 10)),
+        child: Icon(Icons.notifications_none_rounded),
       ),
     );
   }
@@ -188,15 +314,15 @@ class _EventsSheet extends StatelessWidget {
       maxChildSize: 0.92,
       builder: (c, ctl) => Column(children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 18, 12, 6),
+          padding: EdgeInsets.fromLTRB(20, 18, 12, 6),
           child: Row(children: [
-            Expanded(child: Text('النشاط والتنبيهات', style: TextStyle(fontFamily: 'Amiri', fontSize: 22, color: p.text))),
-            if (s.events.isNotEmpty) TextButton(onPressed: s.clearEvents, child: const Text('مسح')),
+            Expanded(child: Text(tr('النشاط والتنبيهات'), style: TextStyle(fontFamily: 'Amiri', fontSize: 22, color: p.text))),
+            if (s.events.isNotEmpty) TextButton(onPressed: s.clearEvents, child: Text(tr('مسح'))),
           ]),
         ),
         Expanded(
           child: s.events.isEmpty
-              ? Center(child: Text('مفيش نشاط لسه', style: TextStyle(color: p.muted)))
+              ? Center(child: Text(tr('مفيش نشاط لسه'), style: TextStyle(color: p.muted)))
               : ListView.builder(
                   controller: ctl,
                   itemCount: s.events.length,
@@ -204,7 +330,7 @@ class _EventsSheet extends StatelessWidget {
                     final e = s.events[i];
                     return ListTile(
                       leading: IconTile(icon(e.kind), color: color(e.kind), size: 40),
-                      title: Text(e.text, style: const TextStyle(fontSize: 14, height: 1.4)),
+                      title: Text(e.text, style: TextStyle(fontSize: 14, height: 1.4)),
                       subtitle: Text(fmtAgo(e.at), style: TextStyle(color: p.muted, fontSize: 12)),
                     );
                   },

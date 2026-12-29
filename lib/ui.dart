@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'l10n.dart';
 
 /// Router Core colours. Light: cream and deep green. Dark: green-black.
 /// Read them with `context.pal`.
@@ -50,21 +51,45 @@ class Palette extends ThemeExtension<Palette> {
     success: Color(0xFF4E9F3D),
   );
 
-  static const dark = Palette(
-    bg: Color(0xFF0C1510),
-    header: Color(0xFF12291B),
-    onHeader: Color(0xFFE9F3E6),
-    card: Color(0xFF15231B),
-    border: Color(0xFF243A2C),
-    text: Color(0xFFE6EEE5),
-    muted: Color(0xFF93A196),
-    accent: Color(0xFF8FD15A),
-    accentSoft: Color(0xFF1F3A25),
-    primary: Color(0xFF9AD66C),
-    danger: Color(0xFFEF6F6A),
-    warning: Color(0xFFE9B04F),
-    success: Color(0xFF7CC66A),
-  );
+  /// Light palette from three brand colours.
+  static Palette makeLight({required Color header, required Color primary, required Color accent, required Color bg}) =>
+      Palette(
+        bg: bg,
+        header: header,
+        onHeader: Colors.white,
+        card: Colors.white,
+        border: Color.alphaBlend(header.withValues(alpha: 0.10), Color(0xFFE9E6DE)),
+        text: Color.alphaBlend(header.withValues(alpha: 0.25), Color(0xFF1A1D1B)),
+        muted: Color(0xFF6E7470),
+        accent: accent,
+        accentSoft: Color.alphaBlend(accent.withValues(alpha: 0.18), Colors.white),
+        primary: primary,
+        danger: Color(0xFFD5534F),
+        warning: Color(0xFFDB9A2E),
+        success: Color(0xFF4E9F3D),
+      );
+
+  /// Dark palette: near-black tinted with the brand colour.
+  static Palette makeDark({required Color header, required Color accent}) {
+    Color tint(double a, Color base) => Color.alphaBlend(header.withValues(alpha: a), base);
+    return Palette(
+      bg: tint(0.25, Color(0xFF0A0C0B)),
+      header: tint(0.55, Color(0xFF0C0F0D)),
+      onHeader: Color(0xFFEDF1EE),
+      card: tint(0.30, Color(0xFF151816)),
+      border: tint(0.35, Color(0xFF252A27)),
+      text: Color(0xFFE8ECE9),
+      muted: Color(0xFF98A09B),
+      accent: accent,
+      accentSoft: Color.alphaBlend(accent.withValues(alpha: 0.18), Color(0xFF151816)),
+      primary: Color.lerp(accent, Colors.white, 0.15)!,
+      danger: Color(0xFFEF6F6A),
+      warning: Color(0xFFE9B04F),
+      success: Color(0xFF7CC66A),
+    );
+  }
+
+  static final dark = makeDark(header: Color(0xFF1E4A2C), accent: Color(0xFF8FD15A));
 
   @override
   Palette copyWith() => this;
@@ -72,6 +97,32 @@ class Palette extends ThemeExtension<Palette> {
   @override
   Palette lerp(ThemeExtension<Palette>? other, double t) => t < 0.5 ? this : (other as Palette? ?? this);
 }
+
+class ThemeSpec {
+  final String ar;
+  final String en;
+  final Palette light;
+  final Palette dark;
+  const ThemeSpec(this.ar, this.en, this.light, this.dark);
+}
+
+ThemeSpec _spec(String ar, String en, Color header, Color primary, Color accent, Color bg) => ThemeSpec(
+      ar,
+      en,
+      Palette.makeLight(header: header, primary: primary, accent: accent, bg: bg),
+      Palette.makeDark(header: header, accent: accent),
+    );
+
+/// Built-in colour themes. The first one is the original Router Core look.
+final Map<String, ThemeSpec> kThemes = {
+  'forest': ThemeSpec(tr('غابة'), 'Forest', Palette.light, Palette.dark),
+  'ocean': _spec(tr('محيط'), 'Ocean', Color(0xFF173A5E), Color(0xFF1F5F99), Color(0xFF3FA7F0), Color(0xFFF1F4F8)),
+  'royal': _spec(tr('ملكي'), 'Royal', Color(0xFF34205A), Color(0xFF5B3A9A), Color(0xFFB08CF5), Color(0xFFF4F1F8)),
+  'sand': _spec(tr('ذهبي'), 'Gold', Color(0xFF3B2F1C), Color(0xFF8A6A2C), Color(0xFFE0B04F), Color(0xFFF7F2E8)),
+  'coral': _spec(tr('مرجاني'), 'Coral', Color(0xFF5A2025), Color(0xFFB2473F), Color(0xFFF2846E), Color(0xFFF8F1EF)),
+  'teal': _spec(tr('فيروزي'), 'Teal', Color(0xFF0F4545), Color(0xFF1C7A72), Color(0xFF3CCFB6), Color(0xFFEFF6F4)),
+  'graphite': _spec(tr('جرافيت'), 'Graphite', Color(0xFF23272B), Color(0xFF3E4650), Color(0xFF8FA3B8), Color(0xFFF2F3F4)),
+};
 
 extension PaletteX on BuildContext {
   Palette get pal => Theme.of(this).extension<Palette>() ?? Palette.light;
@@ -107,7 +158,7 @@ class AppCard extends StatelessWidget {
         borderRadius: radius,
         border: Border.all(color: borderColor ?? p.border),
         boxShadow: [
-          BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 12, offset: const Offset(0, 4)),
+          BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 12, offset: Offset(0, 4)),
         ],
       ),
       child: Material(
@@ -164,7 +215,7 @@ class PrimaryButton extends StatelessWidget {
               child: busy
                   ? SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: fg))
                   : Row(mainAxisSize: MainAxisSize.min, children: [
-                      if (icon != null) ...[Icon(icon, color: fg, size: 20), const SizedBox(width: 8)],
+                      if (icon != null) ...[Icon(icon, color: fg, size: 20), SizedBox(width: 8)],
                       Text(label, style: TextStyle(color: fg, fontSize: 16, fontWeight: FontWeight.w700)),
                     ]),
             ),
@@ -185,7 +236,7 @@ class Pill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        padding: EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         decoration: BoxDecoration(
           color: color.withValues(alpha: 0.14),
           borderRadius: BorderRadius.circular(20),
@@ -193,9 +244,9 @@ class Pill extends StatelessWidget {
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           if (dot) ...[
             Container(width: 7, height: 7, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
-            const SizedBox(width: 5),
+            SizedBox(width: 5),
           ],
-          if (icon != null) ...[Icon(icon, size: 13, color: color), const SizedBox(width: 4)],
+          if (icon != null) ...[Icon(icon, size: 13, color: color), SizedBox(width: 4)],
           Text(text, style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w700)),
         ]),
       );
@@ -231,7 +282,7 @@ class SectionTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 18, 20, 6),
+        padding: EdgeInsets.fromLTRB(20, 18, 20, 6),
         child: Row(children: [
           Expanded(
             child: Text(text,
@@ -253,7 +304,7 @@ class PageHeading extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.pal;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
+      padding: EdgeInsets.fromLTRB(20, 20, 20, 8),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text.rich(
           TextSpan(children: [
@@ -262,7 +313,7 @@ class PageHeading extends StatelessWidget {
           ]),
           style: TextStyle(fontFamily: 'Amiri', fontSize: 30, fontWeight: FontWeight.w700, color: p.text, height: 1.35),
         ),
-        const SizedBox(height: 6),
+        SizedBox(height: 6),
         Text(subtitle, style: TextStyle(color: p.muted, fontSize: 14, height: 1.5)),
       ]),
     );
@@ -295,7 +346,7 @@ class SignalBars extends StatelessWidget {
           Container(
             width: 5,
             height: 5.0 + i * 3,
-            margin: const EdgeInsets.symmetric(horizontal: 1.2),
+            margin: EdgeInsets.symmetric(horizontal: 1.2),
             decoration: BoxDecoration(
               color: i <= level ? on : p.muted.withValues(alpha: 0.25),
               borderRadius: BorderRadius.circular(2),
@@ -319,9 +370,9 @@ class ErrorBox extends StatelessWidget {
       color: p.danger.withValues(alpha: 0.06),
       child: Row(children: [
         Icon(Icons.error_outline_rounded, color: p.danger),
-        const SizedBox(width: 10),
+        SizedBox(width: 10),
         Expanded(child: Text(message, style: TextStyle(color: p.text, height: 1.45))),
-        if (onRetry != null) TextButton(onPressed: onRetry, child: const Text('حاول تاني')),
+        if (onRetry != null) TextButton(onPressed: onRetry, child: Text(tr('حاول تاني'))),
       ]),
     );
   }
@@ -342,11 +393,11 @@ class SubPage extends StatelessWidget {
       appBar: AppBar(
         backgroundColor: p.header,
         foregroundColor: p.onHeader,
-        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(title, style: TextStyle(fontWeight: FontWeight.w800)),
         actions: actions,
       ),
       body: ClipRRect(
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
         child: Container(color: p.bg, child: body),
       ),
     );
@@ -354,8 +405,8 @@ class SubPage extends StatelessWidget {
 }
 
 String fmtBytes(double bytes) {
-  if (bytes < 1024) return '${bytes.toStringAsFixed(0)} بايت';
-  const units = ['ك.ب', 'م.ب', 'ج.ب', 'ت.ب'];
+  if (bytes < 1024) return trf('{0} بايت', [bytes.toStringAsFixed(0)]);
+  final units = [tr('ك.ب'), tr('م.ب'), tr('ج.ب'), tr('ت.ب')];
   var v = bytes / 1024;
   var i = 0;
   while (v >= 1024 && i < units.length - 1) {
@@ -378,4 +429,17 @@ class LuxBackground extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => child;
+}
+
+/// "Open" arrow that points the reading direction (left in Arabic).
+class ForwardChevron extends StatelessWidget {
+  final Color? color;
+  const ForwardChevron({super.key, this.color});
+
+  @override
+  Widget build(BuildContext context) => Icon(
+        Directionality.of(context) == TextDirection.rtl ? Icons.chevron_left_rounded : Icons.chevron_right_rounded,
+        color: color,
+        textDirection: TextDirection.ltr,
+      );
 }

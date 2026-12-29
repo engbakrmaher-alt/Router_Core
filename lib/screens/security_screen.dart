@@ -6,6 +6,7 @@ import 'common.dart';
 import 'devices_screen.dart';
 import 'shell.dart';
 import 'wifi_screen.dart';
+import '../l10n.dart';
 
 class SecurityScreen extends StatefulWidget {
   const SecurityScreen({super.key});
@@ -51,25 +52,25 @@ class _SecurityScreenState extends State<SecurityScreen> {
     final trusted = [for (final d in s.devices) if (!s.isNew(d.mac)) d];
 
     return TabPage(
-      title: 'مركز الأمان',
-      actions: const [EventsButton()],
+      title: tr('مركز الأمان'),
+      actions: [EventsButton()],
       onRefresh: () async {
         await s.refresh();
         await _loadWifi();
       },
       children: [
         AppCard(
-          margin: const EdgeInsets.fromLTRB(16, 18, 16, 6),
-          padding: const EdgeInsets.all(20),
+          margin: EdgeInsets.fromLTRB(16, 18, 16, 6),
+          padding: EdgeInsets.all(20),
           child: Row(children: [
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Pill(secure ? 'آمنة' : '$issues ملاحظة', secure ? p.success : p.warning, dot: true),
-                const SizedBox(height: 10),
-                Text(secure ? 'شبكتك في أمان' : 'في حاجات محتاجة تتظبط',
+                Pill(secure ? tr('آمنة') : trf('{0} ملاحظة', [issues]), secure ? p.success : p.warning, dot: true),
+                SizedBox(height: 10),
+                Text(secure ? tr('شبكتك في أمان') : tr('في حاجات محتاجة تتظبط'),
                     style: TextStyle(fontFamily: 'Amiri', fontSize: 26, height: 1.3, color: p.text)),
-                const SizedBox(height: 4),
-                Text('بنراجع التشفير، الباسورد، والأجهزة الغريبة', style: TextStyle(color: p.muted, fontSize: 12.5)),
+                SizedBox(height: 4),
+                Text(tr('بنراجع التشفير، الباسورد، والأجهزة الغريبة'), style: TextStyle(color: p.muted, fontSize: 12.5)),
               ]),
             ),
             Container(
@@ -84,49 +85,49 @@ class _SecurityScreenState extends State<SecurityScreen> {
             ),
           ]),
         ),
-        const SectionTitle('الفحص'),
+        SectionTitle(tr('الفحص')),
         _check(
           context,
           icon: Icons.lock_rounded,
-          title: 'تشفير الواي فاي',
-          value: w?.securityName ?? (_wifiError != null ? 'مش متاح' : '...'),
+          title: tr('تشفير الواي فاي'),
+          value: w?.securityName ?? (_wifiError != null ? tr('مش متاح') : '...'),
           ok: w == null ? null : !weakWifi,
-          hint: weakWifi ? 'خلّيه WPA2 أو أعلى من إعدادات الواي فاي' : null,
+          hint: weakWifi ? tr('خلّيه WPA2 أو أعلى من إعدادات الواي فاي') : null,
           onTap: () => _openWifi(context),
         ),
         _check(
           context,
           icon: Icons.password_rounded,
-          title: 'قوة باسورد الواي فاي',
-          value: w == null ? '...' : (w.isOpen ? 'مفيش باسورد' : (shortPass ? 'قصير' : 'كويس')),
+          title: tr('قوة باسورد الواي فاي'),
+          value: w == null ? '...' : (w.isOpen ? tr('مفيش باسورد') : (shortPass ? tr('قصير') : tr('كويس'))),
           ok: w == null ? null : !(shortPass || w.isOpen),
-          hint: shortPass ? 'استخدم 10 حروف وأرقام على الأقل' : null,
+          hint: shortPass ? tr('استخدم 10 حروف وأرقام على الأقل') : null,
           onTap: () => _openWifi(context),
         ),
         _check(
           context,
           icon: Icons.visibility_off_rounded,
-          title: 'إخفاء اسم الشبكة',
-          value: w == null ? '...' : (w.hidden ? 'مخفية' : 'ظاهرة'),
+          title: tr('إخفاء اسم الشبكة'),
+          value: w == null ? '...' : (w.hidden ? tr('مخفية') : tr('ظاهرة')),
           ok: w == null ? null : true,
           onTap: () => _openWifi(context),
         ),
         _check(
           context,
           icon: Icons.devices_other_rounded,
-          title: 'أجهزة غريبة',
-          value: strangers.isEmpty ? 'مفيش' : '${strangers.length} جهاز',
+          title: tr('أجهزة غريبة'),
+          value: strangers.isEmpty ? tr('مفيش') : trf('{0} جهاز', [strangers.length]),
           ok: strangers.isEmpty,
-          hint: strangers.isEmpty ? null : 'راجعهم تحت وسمّي اللي تعرفه أو احظره',
+          hint: strangers.isEmpty ? null : tr('راجعهم تحت وسمّي اللي تعرفه أو احظره'),
         ),
         AppCard(
           child: Row(children: [
             IconTile(Icons.notifications_active_rounded, color: p.primary),
-            const SizedBox(width: 12),
+            SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('تنبيه الأجهزة الجديدة', style: TextStyle(fontWeight: FontWeight.w800, color: p.text)),
-                Text('رسالة أول ما جهاز جديد يدخل الشبكة', style: TextStyle(color: p.muted, fontSize: 12.5)),
+                Text(tr('تنبيه الأجهزة الجديدة'), style: TextStyle(fontWeight: FontWeight.w800, color: p.text)),
+                Text(tr('رسالة أول ما جهاز جديد يدخل الشبكة'), style: TextStyle(color: p.muted, fontSize: 12.5)),
               ]),
             ),
             Switch(
@@ -139,17 +140,17 @@ class _SecurityScreenState extends State<SecurityScreen> {
           ]),
         ),
         if (strangers.isNotEmpty) ...[
-          const SectionTitle('أجهزة محتاجة مراجعة'),
+          SectionTitle(tr('أجهزة محتاجة مراجعة')),
           for (final d in strangers) DeviceTile(mac: d.mac, device: d),
         ],
-        SectionTitle('الأجهزة الموثوقة (${trusted.length})'),
+        SectionTitle(trf('الأجهزة الموثوقة ({0})', [trusted.length])),
         for (final d in trusted)
           AppCard(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            padding: EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             onTap: () => openDeviceSheet(context, d.mac),
             child: Row(children: [
               Icon(deviceIcon(d.hostname, d.interface), color: p.primary),
-              const SizedBox(width: 12),
+              SizedBox(width: 12),
               Expanded(child: Text(s.nameOf(d.mac, d.hostname), style: TextStyle(color: p.text, fontWeight: FontWeight.w700))),
               Icon(Icons.verified_rounded, color: p.success, size: 20),
             ]),
@@ -170,11 +171,11 @@ class _SecurityScreenState extends State<SecurityScreen> {
     final p = context.pal;
     final c = ok == null ? p.muted : (ok ? p.success : p.warning);
     return AppCard(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      padding: EdgeInsets.fromLTRB(14, 12, 14, 12),
       onTap: onTap,
       child: Row(children: [
         IconTile(icon, color: p.primary, size: 42),
-        const SizedBox(width: 12),
+        SizedBox(width: 12),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(title, style: TextStyle(fontWeight: FontWeight.w800, color: p.text)),

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:http/http.dart' as http;
+import '../l10n.dart';
 
 /// Checks GitHub Releases for a newer build.
 /// The CI bakes its run number into the app with --dart-define=APP_BUILD=N
@@ -40,17 +41,17 @@ class Updater {
       res = await http.get(
         Uri.parse('https://api.github.com/repos/$repo/releases/latest'),
         headers: {'Accept': 'application/vnd.github+json'},
-      ).timeout(const Duration(seconds: 12));
+      ).timeout(Duration(seconds: 12));
     } catch (_) {
-      throw 'مش قادر أوصل لـ GitHub. اتأكد إن النت شغال.';
+      throw tr('مش قادر أوصل لـ GitHub. اتأكد إن النت شغال.');
     }
-    if (res.statusCode != 200) throw 'GitHub رد بخطأ ${res.statusCode}';
+    if (res.statusCode != 200) throw trf('GitHub رد بخطأ {0}', [res.statusCode]);
     final j = jsonDecode(res.body) as Map<String, dynamic>;
     final tag = '${j['tag_name'] ?? ''}';
     final build = int.tryParse(tag.split('.').last) ?? 0;
     String? apk;
     String? win;
-    for (final a in (j['assets'] as List? ?? const [])) {
+    for (final a in (j['assets'] as List? ?? [])) {
       final name = '${a['name']}'.toLowerCase();
       final url = '${a['browser_download_url']}';
       if (name.endsWith('.apk')) apk = url;

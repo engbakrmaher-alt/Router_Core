@@ -52,6 +52,32 @@ class RouterException implements Exception {
   String toString() => message;
 }
 
+/// Hardware and load numbers; any field the router doesn't report is null.
+class SystemInfo {
+  final String maker;
+  final String model;
+  final String firmware;
+  final int? uptimeSeconds;
+  final double? cpuPercent;
+  final int? memTotalKb;
+  final int? memFreeKb;
+  final double? temperatureC;
+
+  const SystemInfo({
+    required this.maker,
+    required this.model,
+    required this.firmware,
+    this.uptimeSeconds,
+    this.cpuPercent,
+    this.memTotalKb,
+    this.memFreeKb,
+    this.temperatureC,
+  });
+
+  double? get memUsedPercent =>
+      memTotalKb == null || memFreeKb == null || memTotalKb == 0 ? null : (1 - memFreeKb! / memTotalKb!) * 100;
+}
+
 class WanTraffic {
   final double rxBytes; // total received since the router started
   final double txBytes;
@@ -128,7 +154,7 @@ class WifiSettings {
   String get securityName {
     switch (authType) {
       case '0':
-        return 'مفتوحة (من غير باسورد)';
+        return tr('مفتوحة (من غير باسورد)');
       case '1':
         return 'WPA-PSK';
       case '2':
@@ -186,6 +212,7 @@ abstract class RouterAdapter {
   Future<void> unblock(String mac);
 
   // Optional features. Adapters that can't do one keep the default, which says so.
+  Future<SystemInfo> systemInfo() => _unsupported();
   Future<WanTraffic> traffic() => _unsupported();
   Future<SignalInfo> signal() => _unsupported();
   Future<List<UrlRule>> urlRules() => _unsupported();
@@ -200,13 +227,13 @@ abstract class RouterAdapter {
   Future<void> reboot() => _unsupported();
 
   static Future<T> _unsupported<T>() =>
-      Future.error(RouterException(RouterErrorKind.unsupported, 'الراوتر ده مش بيدعم الميزة دي.'));
+      Future.error(RouterException(RouterErrorKind.unsupported, tr('الراوتر ده مش بيدعم الميزة دي.')));
 }
 
 String normalizeMac(String value) {
   final hex = value.replaceAll(RegExp(r'[^0-9A-Fa-f]'), '').toUpperCase();
   if (hex.length != 12) {
-    throw RouterException(RouterErrorKind.failed, 'عنوان MAC غير صحيح: $value');
+    throw RouterException(RouterErrorKind.failed, trf('عنوان MAC غير صحيح: {0}', [value]));
   }
   final parts = <String>[];
   for (var i = 0; i < 12; i += 2) {

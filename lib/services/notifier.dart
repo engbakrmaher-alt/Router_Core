@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import '../l10n.dart';
 
 /// System notifications (phone notification bar / Windows action center).
 /// They show while the app is running, also when it is in the background.
@@ -18,7 +19,7 @@ class Notifier {
         appUserModelId: 'com.bakr.routercore',
         guid: '6c1f3b5e-8d2a-4f7e-9b41-2e7a5c9d0f13',
       );
-      await _plugin.initialize(const InitializationSettings(android: android, windows: windows));
+      await _plugin.initialize(InitializationSettings(android: android, windows: windows));
       if (Platform.isAndroid) {
         await _plugin
             .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
@@ -40,11 +41,11 @@ class Notifier {
         NotificationDetails(
           android: AndroidNotificationDetails(
             channel,
-            channel == 'usage' ? 'استهلاك الباقة' : 'تنبيهات الشبكة',
+            channel == 'usage' ? tr('استهلاك الباقة') : tr('تنبيهات الشبكة'),
             importance: Importance.high,
             priority: Priority.high,
           ),
-          windows: const WindowsNotificationDetails(),
+          windows: WindowsNotificationDetails(),
         ),
       );
     } catch (_) {}

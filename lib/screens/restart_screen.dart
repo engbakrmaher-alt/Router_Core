@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../router/router_adapter.dart';
 import '../ui.dart';
 import 'common.dart';
+import '../l10n.dart';
 
 /// The router's own timed restart: works even when the app is closed.
 class RestartScreen extends StatefulWidget {
@@ -47,7 +48,7 @@ class _RestartScreenState extends State<RestartScreen> {
 
   Future<void> _save() async {
     if (_on && _days.isEmpty) {
-      snack(context, 'اختار يوم واحد على الأقل', error: true);
+      snack(context, tr('اختار يوم واحد على الأقل'), error: true);
       return;
     }
     final s = AppScope.read(context);
@@ -55,8 +56,8 @@ class _RestartScreenState extends State<RestartScreen> {
     try {
       await s.guarded(() => s.router.saveRestartSchedule(
           RestartSchedule(enabled: _on, hour: _minute ~/ 60, minute: _minute % 60, days: _days.toList())));
-      s.addEvent('info', _on ? 'ريستارت تلقائي ${fmtDays(_days.toList())} الساعة ${fmtMinutes(_minute)}' : 'اتقفل الريستارت التلقائي');
-      if (mounted) snack(context, 'اتحفظ في الراوتر');
+      s.addEvent('info', _on ? trf('ريستارت تلقائي {0} الساعة {1}', [fmtDays(_days.toList()), fmtMinutes(_minute)]) : tr('اتقفل الريستارت التلقائي'));
+      if (mounted) snack(context, tr('اتحفظ في الراوتر'));
     } on RouterException catch (e) {
       if (mounted) snack(context, e.message, error: true);
     } finally {
@@ -68,15 +69,15 @@ class _RestartScreenState extends State<RestartScreen> {
   Widget build(BuildContext context) {
     final p = context.pal;
     return SubPage(
-      title: 'ريستارت تلقائي',
-      body: ListView(padding: const EdgeInsets.only(bottom: 30), children: [
-        PageHeading('ريستارت', 'الراوتر نفسه يعمل ريستارت في الميعاد ده، حتى والتطبيق مقفول. بيحل مشاكل البطء والتهنيج.', highlight: 'تلقائي'),
+      title: tr('ريستارت تلقائي'),
+      body: ListView(padding: EdgeInsets.only(bottom: 30), children: [
+        PageHeading(tr('ريستارت'), tr('الراوتر نفسه يعمل ريستارت في الميعاد ده، حتى والتطبيق مقفول. بيحل مشاكل البطء والتهنيج.'), highlight: tr('تلقائي')),
         if (_error != null) ErrorBox(_error!, onRetry: _load),
         AppCard(
           child: Row(children: [
             IconTile(Icons.restart_alt_rounded, color: p.primary),
-            const SizedBox(width: 12),
-            Expanded(child: Text('تشغيل', style: TextStyle(fontWeight: FontWeight.w800, color: p.text))),
+            SizedBox(width: 12),
+            Expanded(child: Text(tr('تشغيل'), style: TextStyle(fontWeight: FontWeight.w800, color: p.text))),
             Switch(value: _on, onChanged: (v) => setState(() => _on = v)),
           ]),
         ),
@@ -88,17 +89,17 @@ class _RestartScreenState extends State<RestartScreen> {
             },
             child: Row(children: [
               IconTile(Icons.schedule_rounded, color: p.primary),
-              const SizedBox(width: 12),
-              Expanded(child: Text('الساعة', style: TextStyle(fontWeight: FontWeight.w800, color: p.text))),
+              SizedBox(width: 12),
+              Expanded(child: Text(tr('الساعة'), style: TextStyle(fontWeight: FontWeight.w800, color: p.text))),
               Text(fmtMinutes(_minute), style: TextStyle(fontWeight: FontWeight.w800, color: p.primary, fontSize: 18)),
             ]),
           ),
           AppCard(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('الأيام', style: TextStyle(fontWeight: FontWeight.w800, color: p.text)),
-              const SizedBox(height: 8),
+              Text(tr('الأيام'), style: TextStyle(fontWeight: FontWeight.w800, color: p.text)),
+              SizedBox(height: 8),
               Wrap(spacing: 6, runSpacing: 6, children: [
-                for (final d in const [6, 7, 1, 2, 3, 4, 5])
+                for (final d in [6, 7, 1, 2, 3, 4, 5])
                   FilterChip(
                     selected: _days.contains(d),
                     showCheckmark: false,
@@ -110,12 +111,12 @@ class _RestartScreenState extends State<RestartScreen> {
           ),
         ],
         Padding(
-          padding: const EdgeInsets.all(16),
-          child: PrimaryButton(label: 'حفظ في الراوتر', icon: Icons.save_rounded, busy: _saving, onPressed: _error == null ? _save : null),
+          padding: EdgeInsets.all(16),
+          child: PrimaryButton(label: tr('حفظ في الراوتر'), icon: Icons.save_rounded, busy: _saving, onPressed: _error == null ? _save : null),
         ),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: Text('اختار وقت محدش بيستخدم فيه النت، زي 4 الفجر. الريستارت بياخد حوالي دقيقتين.',
+          padding: EdgeInsets.symmetric(horizontal: 20),
+          child: Text(tr('اختار وقت محدش بيستخدم فيه النت، زي 4 الفجر. الريستارت بياخد حوالي دقيقتين.'),
               style: TextStyle(color: p.muted, fontSize: 12, height: 1.6)),
         ),
       ]),

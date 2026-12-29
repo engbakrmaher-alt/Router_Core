@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../router/router_adapter.dart';
 import '../state.dart';
+import '../l10n.dart';
 import '../ui.dart';
+import 'destinations.dart';
 
 /// Gives every screen under the shell access to [AppState] and rebuilds
 /// them when it changes.
@@ -38,47 +40,48 @@ IconData deviceIcon(String hostname, String iface) {
 }
 
 String fmtDuration(Duration d) {
-  if (d.inMinutes < 60) return '${d.inMinutes} دقيقة';
+  if (d.inMinutes < 60) return trf('{0} دقيقة', [d.inMinutes]);
   final h = d.inHours;
-  return h == 1 ? 'ساعة' : (h == 2 ? 'ساعتين' : '$h ساعات');
+  return h == 1 ? tr('ساعة') : (h == 2 ? tr('ساعتين') : trf('{0} ساعات', [h]));
 }
 
 String fmtClock(DateTime t) {
   final h = t.hour % 12 == 0 ? 12 : t.hour % 12;
   final m = t.minute.toString().padLeft(2, '0');
-  return '$h:$m ${t.hour < 12 ? 'ص' : 'م'}';
+  return '$h:$m ${t.hour < 12 ? tr('ص') : tr('م')}';
 }
 
 String fmtMinutes(int minutes) => fmtClock(DateTime(2000, 1, 1, minutes ~/ 60, minutes % 60));
 
 String fmtAgo(DateTime t) {
   final d = DateTime.now().difference(t);
-  if (d.inMinutes < 1) return 'دلوقتي';
-  if (d.inMinutes < 60) return 'من ${d.inMinutes} د';
-  if (d.inHours < 24) return 'من ${d.inHours} س';
+  if (d.inMinutes < 1) return tr('دلوقتي');
+  if (d.inMinutes < 60) return trf('من {0} د', [d.inMinutes]);
+  if (d.inHours < 24) return trf('من {0} س', [d.inHours]);
   return '${t.day}/${t.month} ${fmtClock(t)}';
 }
 
-const kDayNames = {1: 'اتنين', 2: 'تلات', 3: 'أربع', 4: 'خميس', 5: 'جمعة', 6: 'سبت', 7: 'حد'};
+Map<int, String> get kDayNames => {1: tr('اتنين'), 2: tr('تلات'), 3: tr('أربع'), 4: tr('خميس'), 5: tr('جمعة'), 6: tr('سبت'), 7: tr('حد')};
 
 String fmtDays(List<int> days) {
   final s = days.toSet();
-  if (s.length == 7) return 'كل يوم';
-  if (s.containsAll([7, 1, 2, 3, 4]) && s.length == 5) return 'أيام الدراسة (حد - خميس)';
-  if (s.containsAll([5, 6]) && s.length == 2) return 'الويك إند';
+  if (s.length == 7) return tr('كل يوم');
+  if (s.containsAll([7, 1, 2, 3, 4]) && s.length == 5) return tr('أيام الدراسة (حد - خميس)');
+  if (s.containsAll([5, 6]) && s.length == 2) return tr('الويك إند');
   final order = [6, 7, 1, 2, 3, 4, 5];
-  return [for (final d in order) if (s.contains(d)) kDayNames[d]].join('، ');
+  return [for (final d in order) if (s.contains(d)) kDayNames[d]].join(tr('، '));
 }
 
-Future<bool?> confirmDialog(BuildContext context, String title, String body, {String ok = 'أيوه', bool danger = false}) {
+Future<bool?> confirmDialog(BuildContext context, String title, String body, {String? ok, bool danger = false}) {
+  ok ??= tr('أيوه');
   final p = context.pal;
   return showDialog<bool>(
     context: context,
     builder: (c) => AlertDialog(
-      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
-      content: Text(body, style: const TextStyle(height: 1.55)),
+      title: Text(title, style: TextStyle(fontWeight: FontWeight.w800)),
+      content: Text(body, style: TextStyle(height: 1.55)),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('لأ')),
+        TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('لأ'))),
         FilledButton(
           style: danger ? FilledButton.styleFrom(backgroundColor: p.danger) : null,
           onPressed: () => Navigator.pop(c, true),
@@ -101,8 +104,8 @@ Future<void> toggleDevice(BuildContext context, AppState s, String mac, bool blo
   if (block && d != null && s.isMine(d)) {
     final ok = await confirmDialog(
       context,
-      'ده جهازك',
-      'لو قطعت النت عن الجهاز ده، التطبيق مش هيقدر يوصل للراوتر تاني غير من جهاز تاني. متأكد؟',
+      tr('ده جهازك'),
+      tr('لو قطعت النت عن الجهاز ده، التطبيق مش هيقدر يوصل للراوتر تاني غير من جهاز تاني. متأكد؟'),
       danger: true,
     );
     if (ok != true) return;
@@ -110,12 +113,12 @@ Future<void> toggleDevice(BuildContext context, AppState s, String mac, bool blo
   try {
     await s.setBlocked(mac, block, pauseFor: pauseFor);
     if (context.mounted) {
-      snack(context, block ? (pauseFor != null ? 'النت موقوف لمدة ${fmtDuration(pauseFor)}' : 'تم قطع النت') : 'النت رجع');
+      snack(context, block ? (pauseFor != null ? trf('النت موقوف لمدة {0}', [fmtDuration(pauseFor)]) : tr('تم قطع النت')) : tr('النت رجع'));
     }
   } on RouterException catch (e) {
     if (context.mounted) snack(context, e.message, error: true);
   } catch (e) {
-    if (context.mounted) snack(context, 'حصل خطأ: $e', error: true);
+    if (context.mounted) snack(context, trf('حصل خطأ: {0}', [e]), error: true);
   }
 }
 
@@ -140,18 +143,21 @@ class TabPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.pal;
     final list = ListView(
-      padding: const EdgeInsets.only(bottom: 30),
-      physics: const AlwaysScrollableScrollPhysics(),
+      padding: EdgeInsets.only(bottom: 30),
+      physics: AlwaysScrollableScrollPhysics(),
       children: children,
     );
     return Scaffold(
       backgroundColor: p.header,
       appBar: AppBar(
-        titleSpacing: 16,
+        titleSpacing: ShellNav.wide ? 20 : 4,
+        leading: ShellNav.wide
+            ? null
+            : IconButton(tooltip: L('القائمة', 'Menu'), icon: Icon(Icons.menu_rounded), onPressed: () => ShellNav.openMenu?.call()),
+        automaticallyImplyLeading: false,
         title: Row(mainAxisSize: MainAxisSize.min, children: [
-          const RouterCoreLogo(size: 30),
-          const SizedBox(width: 8),
-          Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 20)),
+          if (!ShellNav.wide) ...[RouterCoreLogo(size: 30), SizedBox(width: 8)],
+          Text(title, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 20)),
         ]),
         actions: actions,
       ),
@@ -159,7 +165,7 @@ class TabPage extends StatelessWidget {
         if (header != null) header!,
         Expanded(
           child: ClipRRect(
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+            borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
             child: Container(
               color: p.bg,
               child: onRefresh == null

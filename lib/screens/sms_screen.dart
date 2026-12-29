@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../router/router_adapter.dart';
 import '../state.dart';
 import '../ui.dart';
+import '../l10n.dart';
 
 class SmsScreen extends StatefulWidget {
   final AppState guard;
@@ -40,7 +41,7 @@ class _SmsScreenState extends State<SmsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text('رسايل الشريحة', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(tr('رسايل الشريحة'), style: TextStyle(fontWeight: FontWeight.w800)),
         actions: [
           IconButton(icon: Icon(Icons.refresh_rounded, color: context.pal.primary), onPressed: _load),
         ],
@@ -62,7 +63,7 @@ class _SmsScreenState extends State<SmsScreen> {
                     if (_error == null && _messages.isEmpty)
                       Padding(
                         padding: EdgeInsets.only(top: 80),
-                        child: Center(child: Text('مفيش رسايل', style: TextStyle(color: context.pal.muted))),
+                        child: Center(child: Text(tr('مفيش رسايل'), style: TextStyle(color: context.pal.muted))),
                       ),
                     for (final m in _messages)
                       AppCard(
@@ -73,7 +74,7 @@ class _SmsScreenState extends State<SmsScreen> {
                               child: Text(m.sender,
                                   style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5)),
                             ),
-                            if (!m.read) Pill('جديدة', context.pal.primary),
+                            if (!m.read) Pill(tr('جديدة'), context.pal.primary),
                           ]),
                           SizedBox(height: 2),
                           Text(m.date,

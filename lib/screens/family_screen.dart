@@ -5,6 +5,7 @@ import '../state.dart';
 import '../ui.dart';
 import 'common.dart';
 import 'shell.dart';
+import '../l10n.dart';
 
 const kAvatars = [
   Icons.face_rounded,
@@ -28,19 +29,19 @@ class FamilyScreen extends StatelessWidget {
     final allPaused = s.profiles.isNotEmpty && s.profiles.every((x) => x.paused);
 
     return TabPage(
-      title: 'الرقابة الأبوية',
-      actions: const [EventsButton()],
+      title: tr('الرقابة الأبوية'),
+      actions: [EventsButton()],
       onRefresh: () => s.refresh(),
       children: [
-        PageHeading('تحكم', 'اعمل ملف لكل فرد، حط أجهزته فيه، وحدد مواعيد النت.', highlight: 'العيلة'),
+        PageHeading(tr('تحكم'), tr('اعمل ملف لكل فرد، حط أجهزته فيه، وحدد مواعيد النت.'), highlight: tr('العيلة')),
         AppCard(
           child: Row(children: [
             IconTile(Icons.pause_circle_filled_rounded, color: allPaused ? p.danger : p.primary),
-            const SizedBox(width: 12),
+            SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('إيقاف النت للعيلة', style: TextStyle(fontWeight: FontWeight.w800, color: p.text, fontSize: 15.5)),
-                Text(allPaused ? 'النت موقوف عن كل الملفات' : 'وقّف النت عن كل أجهزة الملفات مرة واحدة',
+                Text(tr('إيقاف النت للعيلة'), style: TextStyle(fontWeight: FontWeight.w800, color: p.text, fontSize: 15.5)),
+                Text(allPaused ? tr('النت موقوف عن كل الملفات') : tr('وقّف النت عن كل أجهزة الملفات مرة واحدة'),
                     style: TextStyle(color: p.muted, fontSize: 12.5)),
               ]),
             ),
@@ -58,34 +59,32 @@ class FamilyScreen extends StatelessWidget {
             ),
           ]),
         ),
-        SectionTitle('ملفات العيلة',
+        SectionTitle(tr('ملفات العيلة'),
             trailing: TextButton.icon(
               onPressed: () => _editProfile(context, s, null),
-              icon: const Icon(Icons.add_rounded),
-              label: const Text('ملف جديد'),
+              icon: Icon(Icons.add_rounded),
+              label: Text(tr('ملف جديد')),
             )),
         if (s.profiles.isEmpty)
           AppCard(
             onTap: () => _editProfile(context, s, null),
             child: Column(children: [
               Icon(Icons.family_restroom_rounded, size: 48, color: p.primary.withValues(alpha: 0.6)),
-              const SizedBox(height: 8),
-              Text('ابدأ بملف لكل فرد (مثلاً: أحمد، الأولاد)', style: TextStyle(color: p.text)),
-              const SizedBox(height: 4),
-              Text('بعدين حط أجهزته وحدد مواعيد النوم والمذاكرة', style: TextStyle(color: p.muted, fontSize: 12.5)),
+              SizedBox(height: 8),
+              Text(tr('ابدأ بملف لكل فرد (مثلاً: أحمد، الأولاد)'), style: TextStyle(color: p.text)),
+              SizedBox(height: 4),
+              Text(tr('بعدين حط أجهزته وحدد مواعيد النوم والمذاكرة'), style: TextStyle(color: p.muted, fontSize: 12.5)),
             ]),
           ),
         for (final pr in s.profiles) _ProfileCard(profile: pr),
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+          padding: EdgeInsets.fromLTRB(20, 14, 20, 0),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Icon(Icons.info_outline_rounded, size: 18, color: p.muted),
-            const SizedBox(width: 8),
+            SizedBox(width: 8),
             Expanded(
               child: Text(
-                'المواعيد بيطبقها التطبيق نفسه: لازم يكون شغال على نفس الشبكة. '
-                'الأضمن تسيب نسخة الويندوز مفتوحة على كمبيوتر في الشبكة. '
-                'الموبايل ممكن يوقف التطبيق وهو في الخلفية.',
+                tr('المواعيد بيطبقها التطبيق نفسه: لازم يكون شغال على نفس الشبكة. الأضمن تسيب نسخة الويندوز مفتوحة على كمبيوتر في الشبكة. الموبايل ممكن يوقف التطبيق وهو في الخلفية.'),
                 style: TextStyle(color: p.muted, fontSize: 12, height: 1.6),
               ),
             ),
@@ -124,16 +123,16 @@ class _ProfileCard extends StatelessWidget {
             backgroundColor: p.accentSoft,
             child: Icon(kAvatars[pr.avatar % kAvatars.length], color: p.primary),
           ),
-          const SizedBox(width: 12),
+          SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(pr.name, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16.5, color: p.text)),
-              Text('${pr.macs.length} جهاز  •  ${pr.schedules.length} موعد', style: TextStyle(color: p.muted, fontSize: 12.5)),
+              Text(trf('{0} جهاز  •  {1} موعد', [pr.macs.length, pr.schedules.length]), style: TextStyle(color: p.muted, fontSize: 12.5)),
             ]),
           ),
-          Pill(off ? 'النت مقفول: $rule' : 'النت شغال', off ? p.danger : p.success, dot: true),
+          Pill(off ? trf('النت مقفول: {0}', [rule]) : tr('النت شغال'), off ? p.danger : p.success, dot: true),
         ]),
-        const SizedBox(height: 10),
+        SizedBox(height: 10),
         Row(children: [
           Expanded(
             child: OutlinedButton.icon(
@@ -143,26 +142,26 @@ class _ProfileCard extends StatelessWidget {
                 if (context.mounted) await _apply(context, s);
               },
               icon: Icon(pr.paused ? Icons.play_arrow_rounded : Icons.pause_rounded),
-              label: Text(pr.paused ? 'رجّع النت' : 'وقّف النت'),
+              label: Text(pr.paused ? tr('رجّع النت') : tr('وقّف النت')),
             ),
           ),
-          const SizedBox(width: 8),
+          SizedBox(width: 8),
           Expanded(
             child: OutlinedButton.icon(
               onPressed: () => _editSchedule(context, s, pr, null),
-              icon: const Icon(Icons.schedule_rounded),
-              label: const Text('موعد جديد'),
+              icon: Icon(Icons.schedule_rounded),
+              label: Text(tr('موعد جديد')),
             ),
           ),
         ]),
         if (pr.schedules.isNotEmpty) ...[
-          const SizedBox(height: 8),
+          SizedBox(height: 8),
           for (final sc in pr.schedules)
             ListTile(
               contentPadding: EdgeInsets.zero,
               dense: true,
               leading: Icon(
-                sc.name.contains('نوم') ? Icons.bedtime_rounded : Icons.school_rounded,
+                sc.name.contains(tr('نوم')) ? Icons.bedtime_rounded : Icons.school_rounded,
                 color: sc.enabled ? p.primary : p.muted,
               ),
               title: Text(sc.name, style: TextStyle(fontWeight: FontWeight.w700, color: p.text)),
@@ -199,14 +198,14 @@ Future<void> _editProfile(BuildContext context, AppState s, Profile? existing) a
         padding: EdgeInsets.fromLTRB(20, 18, 20, 20 + MediaQuery.of(c).viewInsets.bottom),
         child: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text(existing == null ? 'ملف جديد' : 'تعديل الملف',
+            Text(existing == null ? tr('ملف جديد') : tr('تعديل الملف'),
                 style: TextStyle(fontFamily: 'Amiri', fontSize: 24, color: p.text)),
-            const SizedBox(height: 12),
+            SizedBox(height: 12),
             TextField(
               controller: name,
-              decoration: const InputDecoration(labelText: 'الاسم', prefixIcon: Icon(Icons.badge_outlined)),
+              decoration: InputDecoration(labelText: tr('الاسم'), prefixIcon: Icon(Icons.badge_outlined)),
             ),
-            const SizedBox(height: 12),
+            SizedBox(height: 12),
             Wrap(spacing: 8, runSpacing: 8, children: [
               for (var i = 0; i < kAvatars.length; i++)
                 InkWell(
@@ -219,9 +218,9 @@ Future<void> _editProfile(BuildContext context, AppState s, Profile? existing) a
                   ),
                 ),
             ]),
-            const SizedBox(height: 14),
-            Text('الأجهزة', style: TextStyle(fontWeight: FontWeight.w800, color: p.text)),
-            if (all.isEmpty) Text('مفيش أجهزة متصلة دلوقتي', style: TextStyle(color: p.muted)),
+            SizedBox(height: 14),
+            Text(tr('الأجهزة'), style: TextStyle(fontWeight: FontWeight.w800, color: p.text)),
+            if (all.isEmpty) Text(tr('مفيش أجهزة متصلة دلوقتي'), style: TextStyle(color: p.muted)),
             for (final m in all)
               CheckboxListTile(
                 contentPadding: EdgeInsets.zero,
@@ -232,9 +231,9 @@ Future<void> _editProfile(BuildContext context, AppState s, Profile? existing) a
                 secondary: Icon(deviceIcon(s.devices.where((d) => d.mac == m).firstOrNull?.hostname ?? '', ''),
                     color: p.primary),
               ),
-            const SizedBox(height: 12),
+            SizedBox(height: 12),
             PrimaryButton(
-              label: 'حفظ',
+              label: tr('حفظ'),
               icon: Icons.check_rounded,
               onPressed: () {
                 if (name.text.trim().isEmpty) return;
@@ -250,7 +249,7 @@ Future<void> _editProfile(BuildContext context, AppState s, Profile? existing) a
                   await s.saveProfiles();
                   if (c.mounted) Navigator.pop(c, false);
                 },
-                child: Text('امسح الملف', style: TextStyle(color: p.danger)),
+                child: Text(tr('امسح الملف'), style: TextStyle(color: p.danger)),
               ),
           ]),
         ),
@@ -270,8 +269,8 @@ Future<void> _editProfile(BuildContext context, AppState s, Profile? existing) a
 
 Future<void> _editSchedule(BuildContext context, AppState s, Profile pr, Schedule? existing) async {
   final p = context.pal;
-  final name = TextEditingController(text: existing?.name ?? 'وقت النوم');
-  var days = <int>{...(existing?.days ?? const [1, 2, 3, 4, 5, 6, 7])};
+  final name = TextEditingController(text: existing?.name ?? tr('وقت النوم'));
+  var days = <int>{...(existing?.days ?? [1, 2, 3, 4, 5, 6, 7])};
   var start = existing?.start ?? 22 * 60;
   var end = existing?.end ?? 7 * 60;
 
@@ -287,15 +286,15 @@ Future<void> _editSchedule(BuildContext context, AppState s, Profile pr, Schedul
       builder: (c, set) => Padding(
         padding: EdgeInsets.fromLTRB(20, 18, 20, 20 + MediaQuery.of(c).viewInsets.bottom),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('موعد قفل النت', style: TextStyle(fontFamily: 'Amiri', fontSize: 24, color: p.text)),
-          const SizedBox(height: 4),
-          Text('النت هيتقفل عن أجهزة "${pr.name}" في الوقت ده', style: TextStyle(color: p.muted, fontSize: 12.5)),
-          const SizedBox(height: 12),
+          Text(tr('موعد قفل النت'), style: TextStyle(fontFamily: 'Amiri', fontSize: 24, color: p.text)),
+          SizedBox(height: 4),
+          Text(trf('النت هيتقفل عن أجهزة "{0}" في الوقت ده', [pr.name]), style: TextStyle(color: p.muted, fontSize: 12.5)),
+          SizedBox(height: 12),
           Wrap(spacing: 8, children: [
-            for (final preset in const [
-              ('وقت النوم', [1, 2, 3, 4, 5, 6, 7], 22 * 60, 7 * 60),
-              ('أيام الدراسة', [7, 1, 2, 3, 4], 8 * 60, 14 * 60),
-              ('وقت المذاكرة', [7, 1, 2, 3, 4], 17 * 60, 20 * 60),
+            for (final preset in [
+              (tr('وقت النوم'), [1, 2, 3, 4, 5, 6, 7], 22 * 60, 7 * 60),
+              (tr('أيام الدراسة'), [7, 1, 2, 3, 4], 8 * 60, 14 * 60),
+              (tr('وقت المذاكرة'), [7, 1, 2, 3, 4], 17 * 60, 20 * 60),
             ])
               ActionChip(
                 label: Text(preset.$1),
@@ -307,11 +306,11 @@ Future<void> _editSchedule(BuildContext context, AppState s, Profile pr, Schedul
                 }),
               ),
           ]),
-          const SizedBox(height: 12),
-          TextField(controller: name, decoration: const InputDecoration(labelText: 'اسم الموعد')),
-          const SizedBox(height: 12),
+          SizedBox(height: 12),
+          TextField(controller: name, decoration: InputDecoration(labelText: tr('اسم الموعد'))),
+          SizedBox(height: 12),
           Wrap(spacing: 6, runSpacing: 6, children: [
-            for (final d in const [6, 7, 1, 2, 3, 4, 5])
+            for (final d in [6, 7, 1, 2, 3, 4, 5])
               FilterChip(
                 selected: days.contains(d),
                 showCheckmark: false,
@@ -319,7 +318,7 @@ Future<void> _editSchedule(BuildContext context, AppState s, Profile pr, Schedul
                 onSelected: (v) => set(() => v ? days.add(d) : days.remove(d)),
               ),
           ]),
-          const SizedBox(height: 12),
+          SizedBox(height: 12),
           Row(children: [
             Expanded(
               child: OutlinedButton(
@@ -327,23 +326,23 @@ Future<void> _editSchedule(BuildContext context, AppState s, Profile pr, Schedul
                   final v = await pick(c, start);
                   if (v != null) set(() => start = v);
                 },
-                child: Text('من ${fmtMinutes(start)}'),
+                child: Text(trf('من {0}', [fmtMinutes(start)])),
               ),
             ),
-            const SizedBox(width: 8),
+            SizedBox(width: 8),
             Expanded(
               child: OutlinedButton(
                 onPressed: () async {
                   final v = await pick(c, end);
                   if (v != null) set(() => end = v);
                 },
-                child: Text('لحد ${fmtMinutes(end)}'),
+                child: Text(trf('لحد {0}', [fmtMinutes(end)])),
               ),
             ),
           ]),
-          const SizedBox(height: 16),
+          SizedBox(height: 16),
           PrimaryButton(
-            label: 'حفظ',
+            label: tr('حفظ'),
             icon: Icons.check_rounded,
             onPressed: () {
               if (days.isNotEmpty && start != end) Navigator.pop(c, 'save');
@@ -352,7 +351,7 @@ Future<void> _editSchedule(BuildContext context, AppState s, Profile pr, Schedul
           if (existing != null)
             TextButton(
               onPressed: () => Navigator.pop(c, 'delete'),
-              child: Text('امسح الموعد', style: TextStyle(color: p.danger)),
+              child: Text(tr('امسح الموعد'), style: TextStyle(color: p.danger)),
             ),
         ]),
       ),
@@ -361,7 +360,7 @@ Future<void> _editSchedule(BuildContext context, AppState s, Profile pr, Schedul
   if (res == 'save') {
     final sc = existing ?? Schedule(name: '', days: [], start: 0, end: 0);
     sc
-      ..name = name.text.trim().isEmpty ? 'موعد' : name.text.trim()
+      ..name = name.text.trim().isEmpty ? tr('موعد') : name.text.trim()
       ..days = days.toList()
       ..start = start
       ..end = end;

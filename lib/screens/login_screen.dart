@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../router/router_adapter.dart';
 import '../router/zlt_adapter.dart';
+import '../l10n.dart';
+import '../services/discovery.dart';
 import '../storage.dart';
 import '../ui.dart';
 import 'diagnostics_screen.dart';
@@ -22,6 +24,29 @@ class _LoginScreenState extends State<LoginScreen> {
   final _pass = TextEditingController();
   bool _remember = true;
   bool _busy = false;
+  bool _scanning = false;
+  FoundRouter? _found;
+
+  Future<void> _discover() async {
+    setState(() {
+      _scanning = true;
+      _found = null;
+    });
+    final list = await Discovery.scan();
+    if (!mounted) return;
+    setState(() => _scanning = false);
+    if (list.isEmpty) {
+      setState(() => _error = L('ملقيناش راوتر. اتأكد إنك متصل بالواي فاي.', 'No router found. Make sure you are on its Wi-Fi.'));
+      return;
+    }
+    list.sort((a, b) => (b.supported ? 1 : 0) - (a.supported ? 1 : 0));
+    final pick = list.first;
+    setState(() {
+      _found = pick;
+      _host.text = pick.host;
+      _error = null;
+    });
+  }
   bool _showPass = false;
   String? _error;
 
@@ -32,6 +57,7 @@ class _LoginScreenState extends State<LoginScreen> {
     _user = TextEditingController(text: widget.storage.username);
     _remember = widget.storage.rememberPassword;
     if (widget.autoLogin) _tryAutoLogin();
+    if (widget.storage.routers.isEmpty) WidgetsBinding.instance.addPostFrameCallback((_) => _discover());
   }
 
   Future<void> _tryAutoLogin() async {
@@ -48,7 +74,7 @@ class _LoginScreenState extends State<LoginScreen> {
     final user = _user.text.trim();
     final pass = _pass.text;
     if (host.isEmpty || user.isEmpty || pass.isEmpty) {
-      setState(() => _error = 'اكتب عنوان الراوتر واسم المستخدم والباسورد.');
+      setState(() => _error = tr('اكتب عنوان الراوتر واسم المستخدم والباسورد.'));
       return;
     }
     setState(() {
@@ -78,7 +104,7 @@ class _LoginScreenState extends State<LoginScreen> {
       }
       if (mounted) setState(() => _error = e.message);
     } catch (e) {
-      if (mounted) setState(() => _error = 'حصل خطأ: $e');
+      if (mounted) setState(() => _error = trf('حصل خطأ: {0}', [e]));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -105,37 +131,37 @@ class _LoginScreenState extends State<LoginScreen> {
             padding: EdgeInsets.fromLTRB(24, MediaQuery.of(context).padding.top + 20, 24, 0),
             child: Column(children: [
               Row(children: [
-                const RouterCoreLogo(size: 40),
-                const SizedBox(width: 10),
+                RouterCoreLogo(size: 40),
+                SizedBox(width: 10),
                 Text('Router Core',
                     style: TextStyle(color: p.onHeader, fontSize: 22, fontWeight: FontWeight.w800)),
               ]),
-              const SizedBox(height: 18),
-              Text('تحكم كامل في شبكتك',
+              SizedBox(height: 18),
+              Text(tr('تحكم كامل في شبكتك'),
                   style: TextStyle(fontFamily: 'Amiri', color: p.onHeader, fontSize: 30, height: 1.3)),
-              const SizedBox(height: 4),
-              Text('مين متصل، مين يفضل، وإمتى',
+              SizedBox(height: 4),
+              Text(tr('مين متصل، مين يفضل، وإمتى'),
                   style: TextStyle(color: p.onHeader.withValues(alpha: 0.75), fontSize: 14.5)),
-              const SizedBox(height: 8),
+              SizedBox(height: 8),
               Image.asset('assets/images/hero_router.png', height: 170),
             ]),
           ),
           Transform.translate(
-            offset: const Offset(0, -22),
+            offset: Offset(0, -22),
             child: Container(
               decoration: BoxDecoration(
                 color: p.bg,
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+                borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
               ),
-              padding: const EdgeInsets.fromLTRB(20, 24, 20, 10),
+              padding: EdgeInsets.fromLTRB(20, 24, 20, 10),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Text('ادخل على الراوتر',
+                Text(tr('ادخل على الراوتر'),
                     style: TextStyle(fontFamily: 'Amiri', fontSize: 22, color: p.text)),
-                const SizedBox(height: 10),
+                SizedBox(height: 10),
                 if (widget.storage.routers.length > 1 ||
                     (widget.storage.routers.length == 1 && widget.storage.routers.first['host'] != _host.text)) ...[
-                  Text('الراوترات المحفوظة (دوسة طويلة للمسح)', style: TextStyle(color: p.muted, fontSize: 12.5)),
-                  const SizedBox(height: 6),
+                  Text(tr('الراوترات المحفوظة (دوسة طويلة للمسح)'), style: TextStyle(color: p.muted, fontSize: 12.5)),
+                  SizedBox(height: 6),
                   Wrap(spacing: 8, runSpacing: 8, children: [
                     for (final r in widget.storage.routers)
                       GestureDetector(
@@ -156,31 +182,54 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                       ),
                   ]),
-                  const SizedBox(height: 12),
+                  SizedBox(height: 12),
                 ],
                 TextField(
                   controller: _host,
                   keyboardType: TextInputType.url,
                   textDirection: TextDirection.ltr,
-                  decoration: const InputDecoration(labelText: 'عنوان الراوتر', prefixIcon: Icon(Icons.lan_rounded)),
+                  decoration: InputDecoration(
+                    labelText: tr('عنوان الراوتر'),
+                    prefixIcon: Icon(Icons.lan_rounded),
+                    suffixIcon: _scanning
+                        ? Padding(padding: EdgeInsets.all(14), child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)))
+                        : IconButton(tooltip: L('اكتشف الراوتر', 'Find router'), icon: Icon(Icons.radar_rounded), onPressed: _discover),
+                  ),
                 ),
-                const SizedBox(height: 12),
+                if (_found != null) ...[
+                  SizedBox(height: 6),
+                  Row(children: [
+                    Icon(_found!.supported ? Icons.check_circle_rounded : Icons.info_outline_rounded,
+                        size: 18, color: _found!.supported ? p.success : p.warning),
+                    SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        _found!.supported
+                            ? L('لقينا ${_found!.maker} ${_found!.model} على ${_found!.host}', 'Found ${_found!.maker} ${_found!.model} at ${_found!.host}')
+                            : L('لقينا راوتر ${_found!.maker} ${_found!.model} على ${_found!.host}، بس لسه مش مدعوم للتحكم.',
+                                'Found a ${_found!.maker} ${_found!.model} router at ${_found!.host}; it is not supported for control yet.'),
+                        style: TextStyle(color: p.muted, fontSize: 12.5),
+                      ),
+                    ),
+                  ]),
+                ],
+                SizedBox(height: 12),
                 TextField(
                   controller: _user,
                   textDirection: TextDirection.ltr,
-                  decoration: const InputDecoration(labelText: 'اسم المستخدم', prefixIcon: Icon(Icons.person_rounded)),
+                  decoration: InputDecoration(labelText: tr('اسم المستخدم'), prefixIcon: Icon(Icons.person_rounded)),
                 ),
-                const SizedBox(height: 12),
+                SizedBox(height: 12),
                 TextField(
                   controller: _pass,
                   obscureText: !_showPass,
                   textDirection: TextDirection.ltr,
                   onSubmitted: (_) => _login(),
                   decoration: InputDecoration(
-                    labelText: 'باسورد الراوتر',
-                    prefixIcon: const Icon(Icons.lock_rounded),
+                    labelText: tr('باسورد الراوتر'),
+                    prefixIcon: Icon(Icons.lock_rounded),
                     suffixIcon: IconButton(
-                      tooltip: _showPass ? 'إخفاء' : 'إظهار',
+                      tooltip: _showPass ? tr('إخفاء') : tr('إظهار'),
                       icon: Icon(_showPass ? Icons.visibility_off_rounded : Icons.visibility_rounded),
                       onPressed: () => setState(() => _showPass = !_showPass),
                     ),
@@ -190,24 +239,23 @@ class _LoginScreenState extends State<LoginScreen> {
                   contentPadding: EdgeInsets.zero,
                   value: _remember,
                   onChanged: (v) => setState(() => _remember = v),
-                  title: const Text('افتكر الباسورد', style: TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: Text('بيتحفظ مشفّر على الجهاز ده بس', style: TextStyle(color: p.muted, fontSize: 12.5)),
+                  title: Text(tr('افتكر الباسورد'), style: TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: Text(tr('بيتحفظ مشفّر على الجهاز ده بس'), style: TextStyle(color: p.muted, fontSize: 12.5)),
                 ),
                 if (_error != null) ErrorBox(_error!),
-                const SizedBox(height: 12),
-                PrimaryButton(label: 'دخول', icon: Icons.login_rounded, busy: _busy, onPressed: () => _login()),
-                const SizedBox(height: 8),
+                SizedBox(height: 12),
+                PrimaryButton(label: tr('دخول'), icon: Icons.login_rounded, busy: _busy, onPressed: () => _login()),
+                SizedBox(height: 8),
                 Center(
                   child: TextButton.icon(
                     onPressed: () =>
-                        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DiagnosticsScreen())),
+                        Navigator.of(context).push(MaterialPageRoute(builder: (_) => DiagnosticsScreen())),
                     icon: Icon(Icons.bug_report_outlined, size: 18, color: p.muted),
-                    label: Text('سجل التشخيص', style: TextStyle(color: p.muted)),
+                    label: Text(tr('سجل التشخيص'), style: TextStyle(color: p.muted)),
                   ),
                 ),
                 Text(
-                  'مدعوم: ZLT S50 (اتصالات). الراوتر بيقفل الدخول بعد 3 محاولات غلط، '
-                  'وبيسمح بجلسة واحدة بس، فاقفل صفحة الراوتر من أي متصفح قبل ما تدخل.',
+                  tr('مدعوم: ZLT S50 (اتصالات). الراوتر بيقفل الدخول بعد 3 محاولات غلط، وبيسمح بجلسة واحدة بس، فاقفل صفحة الراوتر من أي متصفح قبل ما تدخل.'),
                   textAlign: TextAlign.center,
                   style: TextStyle(color: p.muted, fontSize: 11.5, height: 1.6),
                 ),

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../ui.dart';
 import 'common.dart';
+import '../l10n.dart';
 
 /// Set up control from outside the home through the user's own Telegram bot.
 class RemoteScreen extends StatefulWidget {
@@ -38,10 +39,10 @@ class _RemoteScreenState extends State<RemoteScreen> {
     final paired = r.chatId != null;
 
     Widget step(int n, String title, String body) => Padding(
-          padding: const EdgeInsets.only(bottom: 10),
+          padding: EdgeInsets.only(bottom: 10),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             CircleAvatar(radius: 13, backgroundColor: p.accentSoft, child: Text('$n', style: TextStyle(color: p.primary, fontWeight: FontWeight.w800))),
-            const SizedBox(width: 10),
+            SizedBox(width: 10),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(title, style: TextStyle(fontWeight: FontWeight.w800, color: p.text)),
@@ -52,26 +53,26 @@ class _RemoteScreenState extends State<RemoteScreen> {
         );
 
     return SubPage(
-      title: 'التحكم من بره البيت',
-      body: ListView(padding: const EdgeInsets.only(bottom: 30), children: [
-        PageHeading('تحكم', 'من تليجرام تقدر تشوف الشبكة وتقطع النت وانت في أي مكان.', highlight: 'من أي مكان'),
+      title: tr('التحكم من بره البيت'),
+      body: ListView(padding: EdgeInsets.only(bottom: 30), children: [
+        PageHeading(tr('تحكم'), tr('من تليجرام تقدر تشوف الشبكة وتقطع النت وانت في أي مكان.'), highlight: tr('من أي مكان')),
         AppCard(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            step(1, 'اعمل بوت', 'في تليجرام افتح @BotFather، ابعت /newbot، واختار اسم. هيديك "توكن".'),
-            step(2, 'حط التوكن هنا', 'انسخه والصقه تحت. بيتحفظ مشفّر على الجهاز ده بس.'),
-            step(3, 'اربط', 'افتح البوت بتاعك وابعتله /start ومعاه الكود اللي هيظهر.'),
-            step(4, 'سيب التطبيق شغال', 'الأحسن نسخة الويندوز على كمبيوتر في البيت، عشان الموبايل ممكن يقفل التطبيق.'),
+            step(1, tr('اعمل بوت'), tr('في تليجرام افتح @BotFather، ابعت /newbot، واختار اسم. هيديك "توكن".')),
+            step(2, tr('حط التوكن هنا'), tr('انسخه والصقه تحت. بيتحفظ مشفّر على الجهاز ده بس.')),
+            step(3, tr('اربط'), tr('افتح البوت بتاعك وابعتله /start ومعاه الكود اللي هيظهر.')),
+            step(4, tr('سيب التطبيق شغال'), tr('الأحسن نسخة الويندوز على كمبيوتر في البيت، عشان الموبايل ممكن يقفل التطبيق.')),
           ]),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+          padding: EdgeInsets.fromLTRB(16, 8, 16, 8),
           child: TextField(
             controller: _token,
             obscureText: true,
             textDirection: TextDirection.ltr,
             decoration: InputDecoration(
-              labelText: _hasToken ? 'التوكن محفوظ (اكتب جديد لو عايز تغيّره)' : 'توكن البوت',
-              prefixIcon: const Icon(Icons.key_rounded),
+              labelText: _hasToken ? tr('التوكن محفوظ (اكتب جديد لو عايز تغيّره)') : tr('توكن البوت'),
+              prefixIcon: Icon(Icons.key_rounded),
               suffixIcon: IconButton(
                 icon: Icon(Icons.check_rounded, color: p.primary),
                 onPressed: () async {
@@ -83,7 +84,7 @@ class _RemoteScreenState extends State<RemoteScreen> {
                     r.stop();
                     await r.start();
                   }
-                  if (context.mounted) snack(context, 'التوكن اتحفظ');
+                  if (context.mounted) snack(context, tr('التوكن اتحفظ'));
                 },
               ),
             ),
@@ -92,11 +93,11 @@ class _RemoteScreenState extends State<RemoteScreen> {
         AppCard(
           child: Row(children: [
             IconTile(Icons.send_rounded, color: p.primary),
-            const SizedBox(width: 12),
+            SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('تشغيل التحكم من تليجرام', style: TextStyle(fontWeight: FontWeight.w800, color: p.text)),
-                Text(r.lastError ?? (r.running ? 'شغال' : 'مقفول'),
+                Text(tr('تشغيل التحكم من تليجرام'), style: TextStyle(fontWeight: FontWeight.w800, color: p.text)),
+                Text(r.lastError ?? (r.running ? tr('شغال') : tr('مقفول')),
                     style: TextStyle(color: r.lastError != null ? p.danger : p.muted, fontSize: 12.5)),
               ]),
             ),
@@ -115,39 +116,38 @@ class _RemoteScreenState extends State<RemoteScreen> {
           AppCard(
             color: p.accentSoft,
             child: Column(children: [
-              Text('ابعت للبوت:', style: TextStyle(color: p.muted)),
-              const SizedBox(height: 6),
+              Text(tr('ابعت للبوت:'), style: TextStyle(color: p.muted)),
+              SizedBox(height: 6),
               SelectableText('/start ${r.pairCode}',
                   textDirection: TextDirection.ltr,
                   style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: p.primary, letterSpacing: 1)),
               TextButton.icon(
                 onPressed: () => Clipboard.setData(ClipboardData(text: '/start ${r.pairCode}')),
-                icon: const Icon(Icons.copy_rounded),
-                label: const Text('انسخ'),
+                icon: Icon(Icons.copy_rounded),
+                label: Text(tr('انسخ')),
               ),
-              TextButton(onPressed: () => setState(() {}), child: const Text('بعته؟ دوس هنا تتأكد')),
+              TextButton(onPressed: () => setState(() {}), child: Text(tr('بعته؟ دوس هنا تتأكد'))),
             ]),
           ),
         if (paired)
           AppCard(
             child: Row(children: [
               Icon(Icons.link_rounded, color: p.success),
-              const SizedBox(width: 10),
-              Expanded(child: Text('مربوط بحسابك على تليجرام', style: TextStyle(color: p.text, fontWeight: FontWeight.w700))),
+              SizedBox(width: 10),
+              Expanded(child: Text(tr('مربوط بحسابك على تليجرام'), style: TextStyle(color: p.text, fontWeight: FontWeight.w700))),
               TextButton(
                 onPressed: () async {
                   await r.unpair();
                   setState(() {});
                 },
-                child: Text('فك الربط', style: TextStyle(color: p.danger)),
+                child: Text(tr('فك الربط'), style: TextStyle(color: p.danger)),
               ),
             ]),
           ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+          padding: EdgeInsets.fromLTRB(20, 10, 20, 0),
           child: Text(
-            'الأوامر: /status  /devices  /block رقم  /unblock رقم  /pause رقم دقايق  /familyoff  /familyon  /usage  /reboot yes\n'
-            'البوت بيرد على حسابك انت بس. أي حد تاني يبعتله، التطبيق بيتجاهله.',
+            tr('الأوامر: /status  /devices  /block رقم  /unblock رقم  /pause رقم دقايق  /familyoff  /familyon  /usage  /reboot yes\nالبوت بيرد على حسابك انت بس. أي حد تاني يبعتله، التطبيق بيتجاهله.'),
             style: TextStyle(color: p.muted, fontSize: 12, height: 1.7),
           ),
         ),

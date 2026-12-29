@@ -4,6 +4,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import '../router/router_adapter.dart';
 import '../state.dart';
 import '../ui.dart';
+import '../l10n.dart';
 
 class WifiScreen extends StatefulWidget {
   final AppState guard;
@@ -48,10 +49,10 @@ class _WifiScreenState extends State<WifiScreen> {
 
   String? _validate() {
     final ssid = _ssid.text.trim();
-    if (ssid.isEmpty || ssid.length > 32) return 'اسم الشبكة لازم يكون من 1 لـ 32 حرف.';
+    if (ssid.isEmpty || ssid.length > 32) return tr('اسم الشبكة لازم يكون من 1 لـ 32 حرف.');
     final open = _current?.isOpen ?? false;
     final p = _pass.text;
-    if (!open && (p.length < 8 || p.length > 63)) return 'الباسورد لازم يكون من 8 لـ 63 حرف.';
+    if (!open && (p.length < 8 || p.length > 63)) return tr('الباسورد لازم يكون من 8 لـ 63 حرف.');
     return null;
   }
 
@@ -64,14 +65,13 @@ class _WifiScreenState extends State<WifiScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: Text('حفظ إعدادات الواي فاي'),
+        title: Text(tr('حفظ إعدادات الواي فاي')),
         content: Text(
-          'كل الأجهزة هتفصل من الواي فاي ثواني. لو غيّرت الاسم أو الباسورد، '
-          'لازم تتصل تاني بالبيانات الجديدة، والتطبيق نفسه هيفصل لحد ما موبايلك يتصل.',
+          tr('كل الأجهزة هتفصل من الواي فاي ثواني. لو غيّرت الاسم أو الباسورد، لازم تتصل تاني بالبيانات الجديدة، والتطبيق نفسه هيفصل لحد ما موبايلك يتصل.'),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: Text('إلغاء')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: Text('احفظ')),
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('إلغاء'))),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('احفظ'))),
         ],
       ),
     );
@@ -94,13 +94,13 @@ class _WifiScreenState extends State<WifiScreen> {
       _current = updated;
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('اتحفظ. الواي فاي بيعيد التشغيل دلوقتي.')),
+          SnackBar(content: Text(tr('اتحفظ. الواي فاي بيعيد التشغيل دلوقتي.'))),
         );
       }
     } on RouterException catch (e) {
       // The Wi-Fi restart can cut this phone off before the reply arrives
       _error = e.kind == RouterErrorKind.unreachable
-          ? 'الواي فاي بيعيد التشغيل. اتصل بالشبكة تاني وافتح التطبيق.'
+          ? tr('الواي فاي بيعيد التشغيل. اتصل بالشبكة تاني وافتح التطبيق.')
           : e.message;
     }
     if (mounted) setState(() => _saving = false);
@@ -122,7 +122,7 @@ class _WifiScreenState extends State<WifiScreen> {
       builder: (c) => Padding(
         padding: EdgeInsets.fromLTRB(24, 24, 24, 32),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text('امسح الكود عشان تتصل', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          Text(tr('امسح الكود عشان تتصل'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
           SizedBox(height: 16),
           Container(
             padding: EdgeInsets.all(14),
@@ -140,11 +140,11 @@ class _WifiScreenState extends State<WifiScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text('الواي فاي', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(tr('الواي فاي'), style: TextStyle(fontWeight: FontWeight.w800)),
         actions: [
           if (_current != null)
             IconButton(
-              tooltip: 'QR للمشاركة',
+              tooltip: tr('QR للمشاركة'),
               icon: Icon(Icons.qr_code_rounded, color: context.pal.primary),
               onPressed: _showQr,
             ),
@@ -156,13 +156,13 @@ class _WifiScreenState extends State<WifiScreen> {
             : ListView(
                 padding: EdgeInsets.fromLTRB(20, 8, 20, 32),
                 children: [
-                  Text('غيّر اسم الشبكة والباسورد، أو اخفي الشبكة. (2.4 جيجا)',
+                  Text(tr('غيّر اسم الشبكة والباسورد، أو اخفي الشبكة. (2.4 جيجا)'),
                       style: TextStyle(color: context.pal.muted)),
                   SizedBox(height: 16),
                   TextField(
                     controller: _ssid,
                     enabled: _current != null,
-                    decoration: InputDecoration(labelText: 'اسم الشبكة', prefixIcon: Icon(Icons.wifi_rounded)),
+                    decoration: InputDecoration(labelText: tr('اسم الشبكة'), prefixIcon: Icon(Icons.wifi_rounded)),
                   ),
                   SizedBox(height: 12),
                   if (!(_current?.isOpen ?? false))
@@ -172,7 +172,7 @@ class _WifiScreenState extends State<WifiScreen> {
                       obscureText: !_showPass,
                       textDirection: TextDirection.ltr,
                       decoration: InputDecoration(
-                        labelText: 'باسورد الواي فاي',
+                        labelText: tr('باسورد الواي فاي'),
                         prefixIcon: Icon(Icons.lock_rounded),
                         suffixIcon: IconButton(
                           icon: Icon(_showPass ? Icons.visibility_off_rounded : Icons.visibility_rounded),
@@ -185,8 +185,8 @@ class _WifiScreenState extends State<WifiScreen> {
                     contentPadding: EdgeInsets.zero,
                     value: _hidden,
                     onChanged: _current == null ? null : (v) => setState(() => _hidden = v),
-                    title: Text('إخفاء الشبكة', style: TextStyle(fontWeight: FontWeight.w700)),
-                    subtitle: Text('محدش هيشوفها غير لو كتب اسمها بإيده',
+                    title: Text(tr('إخفاء الشبكة'), style: TextStyle(fontWeight: FontWeight.w700)),
+                    subtitle: Text(tr('محدش هيشوفها غير لو كتب اسمها بإيده'),
                         style: TextStyle(color: context.pal.muted, fontSize: 12.5)),
                   ),
                   if (_error != null) ...[
@@ -198,13 +198,13 @@ class _WifiScreenState extends State<WifiScreen> {
                         Icon(Icons.error_outline_rounded, color: context.pal.danger),
                         SizedBox(width: 10),
                         Expanded(child: Text(_error!)),
-                        if (_current == null) TextButton(onPressed: _load, child: Text('حاول تاني')),
+                        if (_current == null) TextButton(onPressed: _load, child: Text(tr('حاول تاني'))),
                       ]),
                     ),
                   ],
                   SizedBox(height: 22),
                   PrimaryButton(
-                    label: 'حفظ التغييرات',
+                    label: tr('حفظ التغييرات'),
                     icon: Icons.save_rounded,
                     busy: _saving,
                     onPressed: _current == null ? null : _save,

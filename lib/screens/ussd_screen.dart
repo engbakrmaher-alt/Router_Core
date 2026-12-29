@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../router/router_adapter.dart';
 import '../state.dart';
 import '../ui.dart';
+import '../l10n.dart';
 
 class UssdScreen extends StatefulWidget {
   final AppState guard;
@@ -29,7 +30,7 @@ class _UssdScreenState extends State<UssdScreen> {
   Future<void> _send(String code) async {
     final c = code.trim();
     if (!RegExp(r'^[0-9*#]+$').hasMatch(c)) {
-      setState(() => _error = 'الكود بيتكون من أرقام و* و# بس، زي *566#');
+      setState(() => _error = tr('الكود بيتكون من أرقام و* و# بس، زي *566#'));
       return;
     }
     setState(() {
@@ -61,20 +62,20 @@ class _UssdScreenState extends State<UssdScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: Text('اختصار جديد'),
+        title: Text(tr('اختصار جديد')),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(controller: name, decoration: InputDecoration(labelText: 'الاسم (مثلاً: رصيدي)')),
+          TextField(controller: name, decoration: InputDecoration(labelText: tr('الاسم (مثلاً: رصيدي)'))),
           SizedBox(height: 10),
           TextField(
             controller: code,
             keyboardType: TextInputType.phone,
             textDirection: TextDirection.ltr,
-            decoration: InputDecoration(labelText: 'الكود'),
+            decoration: InputDecoration(labelText: tr('الكود')),
           ),
         ]),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: Text('إلغاء')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: Text('حفظ')),
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('إلغاء'))),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('حفظ'))),
         ],
       ),
     );
@@ -88,10 +89,10 @@ class _UssdScreenState extends State<UssdScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: Text('امسح "$name"؟'),
+        title: Text(trf('امسح "{0}"؟', [name])),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: Text('لأ')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: Text('امسح')),
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('لأ'))),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('امسح'))),
         ],
       ),
     );
@@ -104,12 +105,12 @@ class _UssdScreenState extends State<UssdScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text('الرصيد والباقة', style: TextStyle(fontWeight: FontWeight.w800))),
+      appBar: AppBar(title: Text(tr('الرصيد والباقة'), style: TextStyle(fontWeight: FontWeight.w800))),
       body: LuxBackground(
         child: ListView(
           padding: EdgeInsets.fromLTRB(20, 8, 20, 32),
           children: [
-            Text('الأكواد بتتبعت من شريحة الراوتر نفسه. دوس دوسة طويلة على أي اختصار عشان تمسحه.',
+            Text(tr('الأكواد بتتبعت من شريحة الراوتر نفسه. دوس دوسة طويلة على أي اختصار عشان تمسحه.'),
                 style: TextStyle(color: context.pal.muted, fontSize: 13)),
             SizedBox(height: 14),
             Wrap(spacing: 8, runSpacing: 8, children: [
@@ -151,19 +152,19 @@ class _UssdScreenState extends State<UssdScreen> {
               controller: _code,
               keyboardType: TextInputType.phone,
               textDirection: TextDirection.ltr,
-              decoration: InputDecoration(labelText: 'أو اكتب كود', prefixIcon: Icon(Icons.dialpad_rounded)),
+              decoration: InputDecoration(labelText: tr('أو اكتب كود'), prefixIcon: Icon(Icons.dialpad_rounded)),
               onSubmitted: _send,
             ),
             SizedBox(height: 14),
             PrimaryButton(
-              label: 'ابعت الكود',
+              label: tr('ابعت الكود'),
               icon: Icons.send_rounded,
               busy: _busy,
               onPressed: () => _send(_code.text),
             ),
             if (_busy) ...[
               SizedBox(height: 10),
-              Text('مستني رد الشبكة... ممكن ياخد لحد 15 ثانية',
+              Text(tr('مستني رد الشبكة... ممكن ياخد لحد 15 ثانية'),
                   textAlign: TextAlign.center, style: TextStyle(color: context.pal.muted, fontSize: 12.5)),
             ],
             if (_error != null) ...[
@@ -183,7 +184,7 @@ class _UssdScreenState extends State<UssdScreen> {
                   Row(children: [
                     Icon(Icons.mark_chat_read_rounded, color: context.pal.primary),
                     SizedBox(width: 8),
-                    Text('رد الشبكة', style: TextStyle(fontWeight: FontWeight.w800)),
+                    Text(tr('رد الشبكة'), style: TextStyle(fontWeight: FontWeight.w800)),
                   ]),
                   SizedBox(height: 10),
                   SelectableText(_result!.text, style: TextStyle(height: 1.6, fontSize: 15)),
@@ -193,19 +194,19 @@ class _UssdScreenState extends State<UssdScreen> {
                       controller: _reply,
                       keyboardType: TextInputType.phone,
                       textDirection: TextDirection.ltr,
-                      decoration: InputDecoration(labelText: 'ردك (رقم الاختيار)'),
+                      decoration: InputDecoration(labelText: tr('ردك (رقم الاختيار)')),
                     ),
                     SizedBox(height: 10),
                     Row(children: [
                       Expanded(
                         child: PrimaryButton(
-                          label: 'رد',
+                          label: tr('رد'),
                           busy: _busy,
                           onPressed: () => _send(_reply.text),
                         ),
                       ),
                       SizedBox(width: 10),
-                      TextButton(onPressed: _cancel, child: Text('إنهاء')),
+                      TextButton(onPressed: _cancel, child: Text(tr('إنهاء'))),
                     ]),
                   ],
                 ]),

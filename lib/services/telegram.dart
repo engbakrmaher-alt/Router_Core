@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 
 import '../state.dart';
 import '../ui.dart' show fmtBytes, fmtRate;
+import '../l10n.dart';
 
 /// Control the network from anywhere through your own Telegram bot.
 /// The app (best: the Windows copy left running at home) asks Telegram for
@@ -49,7 +50,7 @@ class TelegramRemote {
     if (running) return;
     final token = await readToken();
     if (token == null || token.isEmpty) {
-      lastError = 'حط توكن البوت الأول';
+      lastError = tr('حط توكن البوت الأول');
       return;
     }
     if (pairCode.isEmpty) pairCode = _newCode();
@@ -70,15 +71,15 @@ class TelegramRemote {
       try {
         final res = await _client!
             .get(Uri.parse('https://api.telegram.org/bot$token/getUpdates?timeout=25&offset=$_offset'))
-            .timeout(const Duration(seconds: 35));
+            .timeout(Duration(seconds: 35));
         final j = jsonDecode(res.body) as Map<String, dynamic>;
         if (j['ok'] != true) {
-          lastError = res.statusCode == 401 ? 'التوكن غلط' : 'تليجرام رفض: ${j['description']}';
+          lastError = res.statusCode == 401 ? tr('التوكن غلط') : trf('تليجرام رفض: {0}', [j['description']]);
           if (res.statusCode == 401) {
             running = false;
             break;
           }
-          await Future<void>.delayed(const Duration(seconds: 10));
+          await Future<void>.delayed(Duration(seconds: 10));
           continue;
         }
         lastError = null;
@@ -93,8 +94,8 @@ class TelegramRemote {
         }
       } catch (_) {
         if (!running) break;
-        lastError = 'مفيش اتصال بتليجرام، هحاول تاني';
-        await Future<void>.delayed(const Duration(seconds: 10));
+        lastError = tr('مفيش اتصال بتليجرام، هحاول تاني');
+        await Future<void>.delayed(Duration(seconds: 10));
       }
     }
   }
@@ -117,16 +118,7 @@ class TelegramRemote {
     if (token != null) await _send(token, chat, '🔔 $text');
   }
 
-  static const help = 'أوامر Router Core:\n'
-      '/status حالة الشبكة\n'
-      '/devices الأجهزة بالأرقام\n'
-      '/block 3 اقطع النت عن جهاز رقم 3\n'
-      '/unblock 3 رجّع النت\n'
-      '/pause 3 30 وقّف 30 دقيقة\n'
-      '/familyoff وقّف النت عن ملفات العيلة\n'
-      '/familyon رجّعه\n'
-      '/usage استهلاك الباقة\n'
-      '/reboot yes ريستارت للراوتر';
+  static String get help => tr('أوامر Router Core:\n/status حالة الشبكة\n/devices الأجهزة بالأرقام\n/block 3 اقطع النت عن جهاز رقم 3\n/unblock 3 رجّع النت\n/pause 3 30 وقّف 30 دقيقة\n/familyoff وقّف النت عن ملفات العيلة\n/familyon رجّعه\n/usage استهلاك الباقة\n/reboot yes ريستارت للراوتر');
 
   Future<void> _handle(String token, int chat, String text) async {
     final parts = text.split(RegExp(r'\s+'));
@@ -137,10 +129,10 @@ class TelegramRemote {
       if (cmd == '/start' && parts.length > 1 && parts[1] == pairCode) {
         final o = app.storage.readObject('telegram')..['chat'] = chat;
         await app.storage.writeObject('telegram', o);
-        app.addEvent('info', 'تليجرام اتربط بالتطبيق');
-        await _send(token, chat, '✅ اتربطت بـ Router Core.\n\n$help');
+        app.addEvent('info', tr('تليجرام اتربط بالتطبيق'));
+        await _send(token, chat, trf('✅ اتربطت بـ Router Core.\n\n{0}', [help]));
       } else {
-        await _send(token, chat, 'ابعت /start ومعاه الكود اللي ظاهر في التطبيق.');
+        await _send(token, chat, tr('ابعت /start ومعاه الكود اللي ظاهر في التطبيق.'));
       }
       return;
     }
@@ -169,56 +161,52 @@ class TelegramRemote {
       case '/status':
         await s.refresh(silent: true);
         final st = s.status;
-        return '${s.error == null ? '🟢 الشبكة شغالة' : '🔴 ${s.error}'}\n'
-            '${st?.networkType ?? ''} ${st?.operatorName ?? ''}  إشارة ${st?.signalLevel ?? '-'}/5\n'
-            'متصل: ${s.online.length}  محظور: ${s.blocked.length}  جديد: ${s.unknownCount}\n'
-            'السرعة: ⬇ ${fmtRate(s.speed.down)}  ⬆ ${fmtRate(s.speed.up)}';
+        return trf('{0}\n{1} {2}  إشارة {3}/5\nمتصل: {4}  محظور: {5}  جديد: {6}\nالسرعة: ⬇ {7}  ⬆ {8}', [s.error == null ? tr('🟢 الشبكة شغالة') : '🔴 ${s.error}', st?.networkType ?? '', st?.operatorName ?? '', st?.signalLevel ?? '-', s.online.length, s.blocked.length, s.unknownCount, fmtRate(s.speed.down), fmtRate(s.speed.up)]);
       case '/devices':
         await s.refresh(silent: true);
         _listed = [...s.devices.map((d) => d.mac), ...s.blocked.where((m) => !s.devices.any((d) => d.mac == m))];
-        if (_listed.isEmpty) return 'مفيش أجهزة';
-        final b = StringBuffer('الأجهزة:\n');
+        if (_listed.isEmpty) return tr('مفيش أجهزة');
+        final b = StringBuffer(tr('الأجهزة:\n'));
         for (var i = 0; i < _listed.length; i++) {
           final m = _listed[i];
-          b.writeln('${i + 1}. ${s.blocked.contains(m) ? '⛔' : '🟢'} ${s.nameOf(m)}${s.isNew(m) ? ' (جديد)' : ''}');
+          b.writeln('${i + 1}. ${s.blocked.contains(m) ? '⛔' : '🟢'} ${s.nameOf(m)}${s.isNew(m) ? tr(' (جديد)') : ''}');
         }
-        b.write('\nاستخدم /block رقم أو /unblock رقم');
+        b.write(tr('\nاستخدم /block رقم أو /unblock رقم'));
         return b.toString();
       case '/block':
       case '/unblock':
       case '/pause':
         final mac = _macAt(args);
-        if (mac == null) return 'ابعت /devices الأول وبعدين رقم الجهاز';
+        if (mac == null) return tr('ابعت /devices الأول وبعدين رقم الجهاز');
         if (cmd != '/unblock' && s.devices.any((d) => d.mac == mac && s.isMine(d))) {
-          return 'ده الجهاز اللي شغال عليه التطبيق، مش هقطع عنه.';
+          return tr('ده الجهاز اللي شغال عليه التطبيق، مش هقطع عنه.');
         }
         if (cmd == '/pause') {
           final mins = args.length > 1 ? int.tryParse(args[1]) ?? 30 : 30;
           await s.setBlocked(mac, true, pauseFor: Duration(minutes: mins.clamp(1, 24 * 60)));
-          return '⏸ ${s.nameOf(mac)} موقوف $mins دقيقة';
+          return trf('⏸ {0} موقوف {1} دقيقة', [s.nameOf(mac), mins]);
         }
         await s.setBlocked(mac, cmd == '/block');
-        return cmd == '/block' ? '⛔ اتقطع النت عن ${s.nameOf(mac)}' : '✅ رجع النت لـ ${s.nameOf(mac)}';
+        return cmd == '/block' ? trf('⛔ اتقطع النت عن {0}', [s.nameOf(mac)]) : trf('✅ رجع النت لـ {0}', [s.nameOf(mac)]);
       case '/familyoff':
       case '/familyon':
-        if (s.profiles.isEmpty) return 'مفيش ملفات عيلة في التطبيق';
+        if (s.profiles.isEmpty) return tr('مفيش ملفات عيلة في التطبيق');
         for (final p in s.profiles) {
           p.paused = cmd == '/familyoff';
         }
         await s.saveProfiles();
         await s.applySchedulesNow();
-        return cmd == '/familyoff' ? '⏸ النت موقوف عن العيلة' : '▶️ النت رجع للعيلة';
+        return cmd == '/familyoff' ? tr('⏸ النت موقوف عن العيلة') : tr('▶️ النت رجع للعيلة');
       case '/usage':
         final q = s.storage.quotaGb;
-        return 'الاستهلاك من ${s.periodStart.day}/${s.periodStart.month}: ${fmtBytes(s.usedBytes)}'
-            '${q > 0 ? ' من $q جيجا' : ''}';
+        return trf('الاستهلاك من {0}/{1}: {2}{3}', [s.periodStart.day, s.periodStart.month, fmtBytes(s.usedBytes), q > 0 ? trf(' من {0} جيجا', [q]) : '']);
       case '/reboot':
-        if (args.isEmpty || args.first != 'yes') return 'للتأكيد ابعت: /reboot yes';
+        if (args.isEmpty || args.first != 'yes') return tr('للتأكيد ابعت: /reboot yes');
         await s.guarded(s.router.reboot);
-        s.addEvent('info', 'ريستارت للراوتر من تليجرام');
-        return '🔄 الراوتر بيعمل ريستارت';
+        s.addEvent('info', tr('ريستارت للراوتر من تليجرام'));
+        return tr('🔄 الراوتر بيعمل ريستارت');
       default:
-        return 'أمر مش معروف.\n\n$help';
+        return trf('أمر مش معروف.\n\n{0}', [help]);
     }
   }
 }
