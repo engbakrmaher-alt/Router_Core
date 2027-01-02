@@ -104,8 +104,8 @@ class _UssdScreenState extends State<UssdScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(tr('الرصيد والباقة'), style: TextStyle(fontWeight: FontWeight.w800))),
+    return SubPage(
+      title: L('الرصيد والباقات', 'Balance & bundles'),
       body: LuxBackground(
         child: ListView(
           padding: EdgeInsets.fromLTRB(20, 8, 20, 32),

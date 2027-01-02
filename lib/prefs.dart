@@ -8,7 +8,7 @@ import 'ui.dart';
 /// app reacts when they change.
 class Prefs {
   static final themeMode = ValueNotifier<ThemeMode>(ThemeMode.light);
-  static final themeId = ValueNotifier<String>('forest');
+  static final themeId = ValueNotifier<String>('ribbon');
   static final pro = ValueNotifier<bool>(false);
   static final railExpanded = ValueNotifier<bool>(true);
   static final privacy = ValueNotifier<bool>(false);
@@ -38,7 +38,12 @@ class Prefs {
       'system' => ThemeMode.system,
       _ => s.darkMode ? ThemeMode.dark : ThemeMode.light,
     };
-    themeId.value = kThemes.containsKey(m['theme']) ? '${m['theme']}' : 'forest';
+    themeId.value = kThemes.containsKey(m['theme']) ? '${m['theme']}' : 'ribbon';
+    // 0.10: the new Ribbon Flow design replaces the old default look once
+    if (m['design'] != 'ribbon') {
+      if (themeId.value == 'forest') themeId.value = 'ribbon';
+      s.writeObject('appearance', {...m, 'theme': themeId.value, 'design': 'ribbon'});
+    }
     appLang.value = m['lang'] == 'en' ? 'en' : 'ar';
     pro.value = m['pro'] == true;
     railExpanded.value = m['rail'] != false;
@@ -70,6 +75,7 @@ class Prefs {
   static Future<void> _save() => _s.writeObject('appearance', {
         'mode': switch (themeMode.value) { ThemeMode.dark => 'dark', ThemeMode.system => 'system', _ => 'light' },
         'theme': themeId.value,
+        'design': 'ribbon',
         'lang': appLang.value,
         'pro': pro.value,
         'rail': railExpanded.value,

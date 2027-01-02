@@ -176,7 +176,7 @@ class _GuideScreenState extends State<GuideScreen> {
                         child: Icon(icon, size: 60, color: p.accent),
                       ),
                       const SizedBox(height: 28),
-                      Text(t, textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Amiri', fontSize: 28, color: p.onHeader)),
+                      Text(t, textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 28, color: p.onHeader)),
                       const SizedBox(height: 12),
                       Text(b, textAlign: TextAlign.center, style: TextStyle(color: p.onHeader.withValues(alpha: 0.8), height: 1.6, fontSize: 15)),
                     ]),

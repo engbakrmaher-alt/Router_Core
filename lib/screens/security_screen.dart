@@ -52,6 +52,7 @@ class _SecurityScreenState extends State<SecurityScreen> {
     final trusted = [for (final d in s.devices) if (!s.isNew(d.mac)) d];
 
     return TabPage(
+      icon: Icons.verified_user_outlined,
       title: tr('مركز الأمان'),
       actions: [EventsButton()],
       onRefresh: () async {
@@ -68,7 +69,7 @@ class _SecurityScreenState extends State<SecurityScreen> {
                 Pill(secure ? tr('آمنة') : trf('{0} ملاحظة', [issues]), secure ? p.success : p.warning, dot: true),
                 SizedBox(height: 10),
                 Text(secure ? tr('شبكتك في أمان') : tr('في حاجات محتاجة تتظبط'),
-                    style: TextStyle(fontFamily: 'Amiri', fontSize: 26, height: 1.3, color: p.text)),
+                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 26, height: 1.3, color: p.text)),
                 SizedBox(height: 4),
                 Text(tr('بنراجع التشفير، الباسورد، والأجهزة الغريبة'), style: TextStyle(color: p.muted, fontSize: 12.5)),
               ]),

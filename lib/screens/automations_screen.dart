@@ -421,7 +421,7 @@ class _RuleEditorState extends State<RuleEditor> {
               _dirty = false;
               Navigator.of(context).pop(r);
             },
-            child: Text(L('احفظ', 'Save'), style: TextStyle(color: p.onHeader, fontWeight: FontWeight.w800)),
+            child: Text(L('احفظ', 'Save'), style: TextStyle(color: p.primary, fontWeight: FontWeight.w800)),
           ),
         ],
         body: ListView(padding: const EdgeInsets.only(bottom: 40), children: [

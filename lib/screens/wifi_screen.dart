@@ -139,18 +139,16 @@ class _WifiScreenState extends State<WifiScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(tr('الواي فاي'), style: TextStyle(fontWeight: FontWeight.w800)),
-        actions: [
-          if (_current != null)
-            IconButton(
-              tooltip: tr('QR للمشاركة'),
-              icon: Icon(Icons.qr_code_rounded, color: context.pal.primary),
-              onPressed: _showQr,
-            ),
-        ],
-      ),
+    return SubPage(
+      title: L('إعدادات الواي فاي', 'Wi-Fi settings'),
+      actions: [
+        if (_current != null)
+          IconButton(
+            tooltip: tr('QR للمشاركة'),
+            icon: Icon(Icons.qr_code_rounded, color: context.pal.primary),
+            onPressed: _showQr,
+          ),
+      ],
       body: LuxBackground(
         child: _loading
             ? Center(child: CircularProgressIndicator(color: context.pal.primary))

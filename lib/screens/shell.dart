@@ -20,6 +20,7 @@ import 'map_screen.dart';
 import 'search_screen.dart';
 import 'security_screen.dart';
 import 'settings_screen.dart';
+import 'ribbon.dart';
 
 /// Main frame after login: five tabs at the bottom, like the reference design.
 class Shell extends StatefulWidget {
@@ -89,6 +90,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   }
 
   void _go(int i) {
+    ShellNav.current = i;
     setState(() => _tab = i);
     Prefs.lastTab = i;
     Prefs.save();
@@ -116,7 +118,8 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final p = context.pal;
     ShellNav.goTab = _go;
-    ShellNav.openMenu = () => _scaffold.currentState?.openDrawer();
+    ShellNav.current = _tab;
+    ShellNav.openMenu = () => Navigator.of(_scaffold.currentContext ?? context).push(MaterialPageRoute(builder: (_) => AppScope(state: _state, child: const AllSectionsScreen())));
     final pages = [
       DashboardScreen(onOpenTab: _go),
       DevicesScreen(),
@@ -143,7 +146,6 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
             autofocus: true,
             child: Scaffold(
           key: _scaffold,
-          drawer: wide ? null : Drawer(backgroundColor: p.card, child: SideMenu(selected: _tab, onTab: _go, inDrawer: true)),
           body: Column(children: [
             if (Prefs.demo.value)
               Material(
@@ -167,46 +169,14 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
                   ),
                 ),
               ),
-            Expanded(child: wide
-              ? Row(children: [
-                  SideMenu(selected: _tab, onTab: _go),
-                  Expanded(child: IndexedStack(index: _tab, children: pages)),
-                ])
-              : IndexedStack(index: _tab, children: pages)),
+            Expanded(
+              child: MediaQuery.removePadding(
+                context: context,
+                removeTop: Prefs.demo.value,
+                child: RibbonFrame(shell: true, selectedTab: _tab, onTab: _go, body: IndexedStack(index: _tab, children: pages)),
+              ),
+            ),
           ]),
-          bottomNavigationBar: wide
-              ? null
-              : NavigationBarTheme(
-                  data: NavigationBarThemeData(
-                    backgroundColor: p.card,
-                    indicatorColor: p.accentSoft,
-                    labelTextStyle: WidgetStateProperty.resolveWith((st) => TextStyle(
-                          fontFamily: 'Tajawal',
-                          fontSize: 12,
-                          fontWeight: st.contains(WidgetState.selected) ? FontWeight.w800 : FontWeight.w500,
-                          color: st.contains(WidgetState.selected) ? p.primary : p.muted,
-                        )),
-                    iconTheme: WidgetStateProperty.resolveWith(
-                        (st) => IconThemeData(color: st.contains(WidgetState.selected) ? p.primary : p.muted)),
-                  ),
-                  child: NavigationBar(
-                    selectedIndex: _tab,
-                    onDestinationSelected: _go,
-                    height: 68,
-                    destinations: [
-                      for (final (i, t) in tabs.indexed)
-                        NavigationDestination(
-                          icon: Icon(t.icon),
-                          label: switch (i) {
-                            2 => L('الخريطة', 'Map'),
-                            3 => L('العيلة', 'Family'),
-                            4 => L('الأمان', 'Security'),
-                            _ => t.title,
-                          },
-                        ),
-                    ],
-                  ),
-                ),
         ),
         ),
         ),
@@ -378,7 +348,7 @@ class _EventsSheet extends StatelessWidget {
         Padding(
           padding: EdgeInsets.fromLTRB(20, 18, 12, 6),
           child: Row(children: [
-            Expanded(child: Text(tr('النشاط والتنبيهات'), style: TextStyle(fontFamily: 'Amiri', fontSize: 22, color: p.text))),
+            Expanded(child: Text(tr('النشاط والتنبيهات'), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 22, color: p.text))),
             if (s.unread > 0) TextButton(onPressed: s.markAllRead, child: Text(L('اتقرت كلها', 'Mark all read'))),
             if (s.events.isNotEmpty) TextButton(onPressed: s.clearEvents, child: Text(tr('مسح'))),
           ]),

@@ -44,7 +44,7 @@ class _HomeLayoutScreenState extends State<HomeLayoutScreen> {
             });
             await _save();
           },
-          child: Text(L('الافتراضي', 'Reset'), style: TextStyle(color: p.onHeader)),
+          child: Text(L('الافتراضي', 'Reset'), style: TextStyle(color: p.primary)),
         ),
       ],
       body: Column(children: [

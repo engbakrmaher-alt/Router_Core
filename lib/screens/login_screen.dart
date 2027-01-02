@@ -166,7 +166,7 @@ class _LoginScreenState extends State<LoginScreen> {
               ]),
               SizedBox(height: 18),
               Text(tr('تحكم كامل في شبكتك'),
-                  style: TextStyle(fontFamily: 'Amiri', color: p.onHeader, fontSize: 30, height: 1.3)),
+                  style: TextStyle(fontWeight: FontWeight.w800, color: p.onHeader, fontSize: 30, height: 1.3)),
               SizedBox(height: 4),
               Text(tr('مين متصل، مين يفضل، وإمتى'),
                   style: TextStyle(color: p.onHeader.withValues(alpha: 0.75), fontSize: 14.5)),
@@ -184,7 +184,7 @@ class _LoginScreenState extends State<LoginScreen> {
               padding: EdgeInsets.fromLTRB(20, 24, 20, 10),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Text(tr('ادخل على الراوتر'),
-                    style: TextStyle(fontFamily: 'Amiri', fontSize: 22, color: p.text)),
+                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 22, color: p.text)),
                 SizedBox(height: 10),
                 if (widget.storage.routers.length > 1 ||
                     (widget.storage.routers.length == 1 && widget.storage.routers.first['host'] != _host.text)) ...[

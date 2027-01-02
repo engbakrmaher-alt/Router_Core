@@ -39,13 +39,11 @@ class _SmsScreenState extends State<SmsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(tr('رسايل الشريحة'), style: TextStyle(fontWeight: FontWeight.w800)),
-        actions: [
-          IconButton(icon: Icon(Icons.refresh_rounded, color: context.pal.primary), onPressed: _load),
-        ],
-      ),
+    return SubPage(
+      title: L('رسائل الشريحة', 'SIM messages'),
+      actions: [
+        IconButton(icon: Icon(Icons.refresh_rounded, color: context.pal.primary), onPressed: _load),
+      ],
       body: LuxBackground(
         child: _loading
             ? Center(child: CircularProgressIndicator(color: context.pal.primary))

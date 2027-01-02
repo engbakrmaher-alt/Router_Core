@@ -202,7 +202,7 @@ class _LockScreenState extends State<LockScreen> {
             child: Column(children: [
               RouterCoreLogo(size: 72),
               SizedBox(height: 14),
-              Text(tr('ادخل الرقم السري'), style: TextStyle(fontFamily: 'Amiri', fontSize: 26, color: Colors.white)),
+              Text(tr('ادخل الرقم السري'), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 26, color: Colors.white)),
               SizedBox(height: 16),
               Row(mainAxisSize: MainAxisSize.min, children: [
                 for (var i = 0; i < _len; i++)

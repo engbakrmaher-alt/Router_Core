@@ -50,20 +50,21 @@ ThemeData buildTheme(Palette p, Brightness b, [String font = 'Tajawal']) {
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: p.card,
       labelStyle: TextStyle(color: p.muted),
       prefixIconColor: p.primary,
       suffixIconColor: p.muted,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
-      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: p.border)),
+      fillColor: b == Brightness.dark ? p.card : Colors.white,
+      hintStyle: TextStyle(color: p.muted, fontSize: 13.5),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: p.border)),
       focusedBorder:
-          OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: p.primary, width: 1.5)),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+          OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: p.accent, width: 1.5)),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
     ),
     switchTheme: SwitchThemeData(
       thumbColor: const WidgetStatePropertyAll(Colors.white),
       trackColor: WidgetStateProperty.resolveWith(
-          (s) => s.contains(WidgetState.selected) ? p.accent : p.muted.withValues(alpha: 0.35)),
+          (s) => s.contains(WidgetState.selected) ? p.accent : p.muted.withValues(alpha: 0.38)),
       trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
     ),
     snackBarTheme: SnackBarThemeData(
@@ -80,6 +81,9 @@ ThemeData buildTheme(Palette p, Brightness b, [String font = 'Tajawal']) {
       backgroundColor: p.card,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
     ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(foregroundColor: p.primary, textStyle: const TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.w800)),
+    ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         backgroundColor: p.header,
@@ -88,10 +92,20 @@ ThemeData buildTheme(Palette p, Brightness b, [String font = 'Tajawal']) {
       ),
     ),
     chipTheme: ChipThemeData(
-      backgroundColor: p.card,
-      selectedColor: p.accentSoft,
+      backgroundColor: b == Brightness.dark ? p.card : const Color(0xFFFFFCFC),
+      selectedColor: const Color(0xFFE9DAF7).withValues(alpha: b == Brightness.dark ? 0.25 : 1),
       side: BorderSide(color: p.border),
-      labelStyle: TextStyle(color: p.text, fontFamily: 'Tajawal'),
+      checkmarkColor: p.primary,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      labelStyle: TextStyle(color: p.primary, fontFamily: 'Tajawal', fontWeight: FontWeight.w800, fontSize: 12.5),
+    ),
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: ButtonStyle(
+        backgroundColor: WidgetStateProperty.resolveWith((st) => st.contains(WidgetState.selected) ? const Color(0xFFE9DAF7).withValues(alpha: b == Brightness.dark ? 0.25 : 1) : Colors.transparent),
+        foregroundColor: WidgetStatePropertyAll(p.primary),
+        side: WidgetStatePropertyAll(BorderSide(color: p.border)),
+        textStyle: const WidgetStatePropertyAll(TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.w800)),
+      ),
     ),
     dividerColor: p.border,
   );

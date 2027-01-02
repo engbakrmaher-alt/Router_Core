@@ -30,6 +30,7 @@ class FamilyScreen extends StatelessWidget {
     final allPaused = s.profiles.isNotEmpty && s.profiles.every((x) => x.paused);
 
     return TabPage(
+      icon: Icons.family_restroom_outlined,
       title: tr('الرقابة الأبوية'),
       actions: [EventsButton()],
       onRefresh: () => s.refresh(),
@@ -273,7 +274,7 @@ Future<void> _editProfile(BuildContext context, AppState s, Profile? existing) a
         child: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text(existing == null ? tr('ملف جديد') : tr('تعديل الملف'),
-                style: TextStyle(fontFamily: 'Amiri', fontSize: 24, color: p.text)),
+                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 24, color: p.text)),
             SizedBox(height: 12),
             TextField(
               controller: name,
@@ -375,7 +376,7 @@ Future<void> _editSchedule(BuildContext context, AppState s, Profile pr, Schedul
       builder: (c, set) => Padding(
         padding: EdgeInsets.fromLTRB(20, 18, 20, 20 + MediaQuery.of(c).viewInsets.bottom),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(tr('موعد قفل النت'), style: TextStyle(fontFamily: 'Amiri', fontSize: 24, color: p.text)),
+          Text(tr('موعد قفل النت'), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 24, color: p.text)),
           SizedBox(height: 4),
           Text(trf('النت هيتقفل عن أجهزة "{0}" في الوقت ده', [pr.name]), style: TextStyle(color: p.muted, fontSize: 12.5)),
           SizedBox(height: 12),
@@ -505,7 +506,7 @@ Future<void> _holidays(BuildContext context, AppState s) async {
       builder: (c, set) => Padding(
         padding: const EdgeInsets.all(20),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(L('الإجازات الرسمية والدراسية', 'Holidays'), style: TextStyle(fontFamily: 'Amiri', fontSize: 22, color: c.pal.text)),
+          Text(L('الإجازات الرسمية والدراسية', 'Holidays'), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 22, color: c.pal.text)),
           Text(L('المواعيد اللي عليها "ميشتغلش في الإجازات" مش هتتطبق في الأيام دي.', 'Schedules marked "Skip on holidays" won\'t run on these days.'), style: TextStyle(color: c.pal.muted, fontSize: 12.5)),
           const SizedBox(height: 10),
           Wrap(spacing: 6, runSpacing: 6, children: [

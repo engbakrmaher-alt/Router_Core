@@ -7,6 +7,7 @@ import '../prefs.dart';
 import '../services/oui.dart';
 import '../ui.dart';
 import 'destinations.dart';
+import 'ribbon.dart';
 
 /// Gives every screen under the shell access to [AppState] and rebuilds
 /// them when it changes.
@@ -175,13 +176,15 @@ Future<void> toggleDevice(BuildContext context, AppState s, String mac, bool blo
   }
 }
 
-/// The green top area with rounded content sheet under it, used by tab pages.
+/// A main tab page inside the Ribbon shell: page heading (icon, title,
+/// status) then the content. The shell draws the top bar and the tabs.
 class TabPage extends StatelessWidget {
   final String title;
   final List<Widget> actions;
   final List<Widget> children;
   final Future<void> Function()? onRefresh;
-  final Widget? header; // extra content inside the green area
+  final Widget? header;
+  final IconData? icon;
 
   const TabPage({
     super.key,
@@ -190,44 +193,24 @@ class TabPage extends StatelessWidget {
     required this.children,
     this.onRefresh,
     this.header,
+    this.icon,
   });
 
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
     final list = ListView(
-      padding: EdgeInsets.only(bottom: 30),
+      padding: EdgeInsets.only(bottom: 24),
       physics: AlwaysScrollableScrollPhysics(),
-      children: children,
-    );
-    return Scaffold(
-      backgroundColor: p.header,
-      appBar: AppBar(
-        titleSpacing: ShellNav.wide ? 20 : 4,
-        leading: ShellNav.wide
-            ? null
-            : IconButton(tooltip: L('القائمة', 'Menu'), icon: Icon(Icons.menu_rounded), onPressed: () => ShellNav.openMenu?.call()),
-        automaticallyImplyLeading: false,
-        title: Row(mainAxisSize: MainAxisSize.min, children: [
-          if (!ShellNav.wide) ...[RouterCoreLogo(size: 30), SizedBox(width: 8)],
-          Text(title, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 20)),
-        ]),
-        actions: actions,
-      ),
-      body: Column(children: [
+      children: [
+        RibbonPageHead(icon: icon ?? kTabIcons[ShellNav.current.clamp(0, 4)], title: title, actions: actions),
         if (header != null) header!,
-        Expanded(
-          child: ClipRRect(
-            borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
-            child: Container(
-              color: p.bg,
-              child: onRefresh == null
-                  ? list
-                  : RefreshIndicator(color: p.primary, onRefresh: onRefresh!, child: list),
-            ),
-          ),
-        ),
-      ]),
+        ...children,
+      ],
+    );
+    return ColoredBox(
+      color: p.bg,
+      child: onRefresh == null ? list : RefreshIndicator(color: p.primary, onRefresh: onRefresh!, child: list),
     );
   }
 }

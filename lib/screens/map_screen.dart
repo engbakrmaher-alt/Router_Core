@@ -30,6 +30,7 @@ class _MapScreenState extends State<MapScreen> {
     final lan = s.devices.length - wifi;
 
     return TabPage(
+      icon: Icons.hub_outlined,
       title: tr('خريطة الشبكة'),
       onRefresh: () => s.refresh(),
       actions: [

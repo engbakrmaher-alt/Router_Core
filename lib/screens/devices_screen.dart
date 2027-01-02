@@ -58,6 +58,7 @@ class _DevicesScreenState extends State<DevicesScreen> {
     final strangers = [for (final d in s.devices) if (s.isNew(d.mac) && !s.blocked.contains(d.mac) && !s.isMine(d)) d];
 
     return TabPage(
+      icon: Icons.devices_outlined,
       title: tr('إدارة الأجهزة'),
       onRefresh: () => s.refresh(),
       actions: [
@@ -378,7 +379,7 @@ class _DeviceSheetState extends State<_DeviceSheet> {
           Row(mainAxisAlignment: MainAxisAlignment.center, children: [
             Flexible(
               child: Text(s.nameOf(mac, d?.hostname),
-                  textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Amiri', fontSize: 24, color: p.text)),
+                  textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 24, color: p.text)),
             ),
             IconButton(
               tooltip: L('مفضل', 'Favourite'),
@@ -534,7 +535,7 @@ Future<void> _pickIcon(BuildContext context, AppState s, String mac) async {
     builder: (c) => Padding(
       padding: const EdgeInsets.all(20),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(L('اختار أيقونة الجهاز', 'Choose an icon'), style: TextStyle(fontFamily: 'Amiri', fontSize: 22, color: p.text)),
+        Text(L('اختار أيقونة الجهاز', 'Choose an icon'), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 22, color: p.text)),
         const SizedBox(height: 12),
         Wrap(spacing: 10, runSpacing: 10, children: [
           for (var i = 0; i < kDeviceIcons.length; i++)

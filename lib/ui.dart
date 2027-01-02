@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'l10n.dart';
+import 'screens/ribbon.dart';
 
 /// Router Core colours. Light: cream and deep green. Dark: green-black.
 /// Read them with `context.pal`.
@@ -91,6 +92,39 @@ class Palette extends ThemeExtension<Palette> {
 
   static final dark = makeDark(header: Color(0xFF1E4A2C), accent: Color(0xFF8FD15A));
 
+  /// "Ribbon Flow": plum header, lavender accents, peach and pink ribbon.
+  static const ribbon = Palette(
+    bg: Color(0xFFF6EFF8),
+    header: Color(0xFF542766),
+    onHeader: Colors.white,
+    card: Color(0xFFFFFAF9),
+    border: Color(0xFFE5D7E9),
+    text: Color(0xFF392347),
+    muted: Color(0xFF7C6984),
+    accent: Color(0xFF9D76D5),
+    accentSoft: Color(0xFFEEE3FA),
+    primary: Color(0xFF8055B5),
+    danger: Color(0xFFC8473F),
+    warning: Color(0xFFD0803A),
+    success: Color(0xFF38845B),
+  );
+
+  static const ribbonDark = Palette(
+    bg: Color(0xFF1A1020),
+    header: Color(0xFF3A1B48),
+    onHeader: Color(0xFFF6EFF8),
+    card: Color(0xFF24172C),
+    border: Color(0xFF3A2A44),
+    text: Color(0xFFF1E8F4),
+    muted: Color(0xFFB3A3BA),
+    accent: Color(0xFFB08CF0),
+    accentSoft: Color(0xFF362547),
+    primary: Color(0xFFC3A4F5),
+    danger: Color(0xFFEF7A70),
+    warning: Color(0xFFF0A868),
+    success: Color(0xFF6FC593),
+  );
+
   @override
   Palette copyWith() => this;
 
@@ -115,6 +149,7 @@ ThemeSpec _spec(String ar, String en, Color header, Color primary, Color accent,
 
 /// Built-in colour themes. The first one is the original Router Core look.
 final Map<String, ThemeSpec> kThemes = {
+  'ribbon': ThemeSpec(tr('شريط بنفسجي'), 'Ribbon Flow', Palette.ribbon, Palette.ribbonDark),
   'forest': ThemeSpec(tr('غابة'), 'Forest', Palette.light, Palette.dark),
   'ocean': _spec(tr('محيط'), 'Ocean', Color(0xFF173A5E), Color(0xFF1F5F99), Color(0xFF3FA7F0), Color(0xFFF1F4F8)),
   'royal': _spec(tr('ملكي'), 'Royal', Color(0xFF34205A), Color(0xFF5B3A9A), Color(0xFFB08CF5), Color(0xFFF4F1F8)),
@@ -153,7 +188,7 @@ final Map<String, ThemeSpec> kThemes = {
 };
 
 extension PaletteX on BuildContext {
-  Palette get pal => Theme.of(this).extension<Palette>() ?? Palette.light;
+  Palette get pal => Theme.of(this).extension<Palette>() ?? Palette.ribbon;
 }
 
 /// White (or dark) rounded card with a soft border, like the reference design.
@@ -186,7 +221,8 @@ class AppCard extends StatelessWidget {
         borderRadius: radius,
         border: Border.all(color: borderColor ?? p.border),
         boxShadow: [
-          BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 12, offset: Offset(0, 4)),
+          BoxShadow(color: p.header.withValues(alpha: 0.07), blurRadius: 0, offset: Offset(0, 3)),
+          BoxShadow(color: p.header.withValues(alpha: 0.05), blurRadius: 14, offset: Offset(0, 6)),
         ],
       ),
       child: Material(
@@ -226,26 +262,38 @@ class PrimaryButton extends StatelessWidget {
     final bg = danger ? p.danger : p.header;
     final fg = outlined ? (danger ? p.danger : p.primary) : Colors.white;
     final enabled = onPressed != null && !busy;
+    final gradient = !outlined && !danger
+        ? LinearGradient(
+            begin: AlignmentDirectional.centerEnd,
+            end: AlignmentDirectional.centerStart,
+            colors: [Color.lerp(p.header, Colors.white, 0.12)!, Color.lerp(p.header, Colors.black, 0.38)!],
+          )
+        : null;
     return Opacity(
       opacity: enabled ? 1 : 0.55,
       child: SizedBox(
-        height: 52,
-        child: Material(
-          color: outlined ? Colors.transparent : bg,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: outlined ? BorderSide(color: danger ? p.danger : p.primary, width: 1.4) : BorderSide.none,
+        height: 46,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: gradient,
+            color: gradient == null ? (outlined ? Colors.transparent : bg) : null,
+            borderRadius: BorderRadius.circular(12),
+            border: outlined ? Border.all(color: danger ? p.danger : p.border, width: 1.2) : null,
           ),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(16),
-            onTap: enabled ? onPressed : null,
-            child: Center(
-              child: busy
-                  ? SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: fg))
-                  : Row(mainAxisSize: MainAxisSize.min, children: [
-                      if (icon != null) ...[Icon(icon, color: fg, size: 20), SizedBox(width: 8)],
-                      Text(label, style: TextStyle(color: fg, fontSize: 16, fontWeight: FontWeight.w700)),
-                    ]),
+          child: Material(
+            color: outlined ? p.accentSoft.withValues(alpha: 0.6) : Colors.transparent,
+            borderRadius: BorderRadius.circular(12),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: enabled ? onPressed : null,
+              child: Center(
+                child: busy
+                    ? SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: fg))
+                    : Row(mainAxisSize: MainAxisSize.min, children: [
+                        if (icon != null) ...[Icon(icon, color: fg, size: 19), SizedBox(width: 8)],
+                        Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: fg, fontSize: 15, fontWeight: FontWeight.w800))),
+                      ]),
+              ),
             ),
           ),
         ),
@@ -314,7 +362,7 @@ class SectionTitle extends StatelessWidget {
         child: Row(children: [
           Expanded(
             child: Text(text,
-                style: TextStyle(fontFamily: 'Amiri', fontSize: 21, fontWeight: FontWeight.w700, color: context.pal.text)),
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: context.pal.text)),
           ),
           if (trailing != null) trailing!,
         ]),
@@ -331,19 +379,11 @@ class PageHeading extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
+    // The Ribbon frame already shows the page title with its icon, so this
+    // keeps only the explanation line under it.
     return Padding(
-      padding: EdgeInsets.fromLTRB(20, 20, 20, 8),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text.rich(
-          TextSpan(children: [
-            TextSpan(text: title),
-            if (highlight != null) TextSpan(text: ' $highlight', style: TextStyle(color: p.primary)),
-          ]),
-          style: TextStyle(fontFamily: 'Amiri', fontSize: 30, fontWeight: FontWeight.w700, color: p.text, height: 1.35),
-        ),
-        SizedBox(height: 6),
-        Text(subtitle, style: TextStyle(color: p.muted, fontSize: 14, height: 1.5)),
-      ]),
+      padding: EdgeInsets.fromLTRB(20, 2, 20, 8),
+      child: Text(subtitle, style: TextStyle(color: p.muted, fontSize: 13.5, height: 1.5)),
     );
   }
 }
@@ -414,22 +454,7 @@ class SubPage extends StatelessWidget {
   const SubPage({super.key, required this.title, required this.body, this.actions});
 
   @override
-  Widget build(BuildContext context) {
-    final p = context.pal;
-    return Scaffold(
-      backgroundColor: p.header,
-      appBar: AppBar(
-        backgroundColor: p.header,
-        foregroundColor: p.onHeader,
-        title: Text(title, style: TextStyle(fontWeight: FontWeight.w800)),
-        actions: actions,
-      ),
-      body: ClipRRect(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
-        child: Container(color: p.bg, child: body),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => RibbonFrame(title: title, actions: actions, body: body);
 }
 
 /// GB (1000) by default; GiB (1024) when the user picks binary units.

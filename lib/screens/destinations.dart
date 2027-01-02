@@ -47,6 +47,7 @@ class ShellNav {
   static void Function(int tab)? goTab;
   static VoidCallback? openMenu;
   static bool wide = false;
+  static int current = 0; // selected main tab, shown in every page's tab bar
 }
 
 class Destination {

@@ -81,7 +81,7 @@ class _PrivacyCenterScreenState extends State<PrivacyCenterScreen> {
         L('الثيم واللغة وترتيب الرئيسية والكثافة هيرجعوا زي الأول. بيانات الشبكة والأجهزة والقواعد مش هتتلمس.', 'Theme, language, home layout and density go back to defaults. Network data, devices and rules are untouched.'));
     if (ok != true) return;
     Prefs.themeMode.value = ThemeMode.light;
-    Prefs.themeId.value = 'forest';
+    Prefs.themeId.value = 'ribbon';
     Prefs.highContrast.value = false;
     Prefs.reduceMotion.value = false;
     Prefs.compact.value = false;
