@@ -165,7 +165,16 @@ class RibbonLogo extends StatelessWidget {
   final double size;
   const RibbonLogo({super.key, this.size = 44});
   @override
-  Widget build(BuildContext context) => SizedBox(width: size, height: size * 0.75, child: CustomPaint(painter: RibbonLogoPainter()));
+  Widget build(BuildContext context) => Container(
+        width: size * 0.8,
+        height: size * 0.8,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(size * 0.2),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Image.asset('assets/images/logo_mark.png', fit: BoxFit.cover, filterQuality: FilterQuality.high),
+      );
 }
 
 // ------------------------------------------------------------------ pieces
