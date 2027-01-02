@@ -77,8 +77,17 @@ class ZteAdapter extends RouterAdapter {
   }
 
   Future<String> _read(String view, String tag, {String extra = ''}) async {
-    await _view(view);
-    return _data(tag, extra: extra);
+    await _view(view, reuse: true);
+    try {
+      return await _data(tag, extra: extra);
+    } on RouterException catch (e) {
+      // the router may have moved to another page (e.g. the web page is open too)
+      if (e.kind != RouterErrorKind.notAuthorized || _curView.isEmpty) rethrow;
+      _curView = '';
+      _logged = true;
+      await _view(view);
+      return _data(tag, extra: extra);
+    }
   }
 
   static void _log(String what, String detail) => ZltAdapter.logLine('ZTE $what  $detail');
@@ -187,7 +196,14 @@ class ZteAdapter extends RouterAdapter {
   }
 
   /// Opens a page like the browser does, to get its fresh token.
-  Future<String> _view(String tag) async {
+  String _curView = '';
+  DateTime _viewAt = DateTime(2000);
+
+  /// Opens a page. With [reuse], a page that is still the open one (and was
+  /// opened in the last 2 minutes) is not fetched again: saves ~20-60 KB.
+  Future<void> _view(String tag, {bool reuse = false}) async {
+    if (reuse && tag == _curView && _token.isNotEmpty && DateTime.now().difference(_viewAt).inSeconds < 120) return;
+    _curView = '';
     final html = await _req('GET', '/?_type=menuView&_tag=$tag&Menu3Location=0&_=${_ts()}');
     final t = tokenIn(html);
     if (t == null) {
@@ -196,7 +212,8 @@ class ZteAdapter extends RouterAdapter {
       throw RouterException(RouterErrorKind.notAuthorized, tr('الجلسة انتهت أو حد تاني دخل على الراوتر.'));
     }
     _token = t;
-    return html;
+    _curView = tag;
+    _viewAt = DateTime.now();
   }
 
   /// Keeps the router's public key when the page carries it.
@@ -331,7 +348,7 @@ class ZteAdapter extends RouterAdapter {
 
   @override
   Future<List<ConnectedDevice>> devices() => _one(() async {
-    await _view('mmTopology');
+    await _view('mmTopology', reuse: true);
     final text = await _req('GET', '/?_type=menuData&_tag=topo_lua.lua&_=${_ts()}');
     Map<String, dynamic> j;
     try {
@@ -370,8 +387,22 @@ class ZteAdapter extends RouterAdapter {
     return out.values.toList();
   }
 
+  SystemInfo? _sys;
+  DateTime _sysAt = DateTime(2000);
+  Set<String>? _blocked;
+  DateTime _blockedAt = DateTime(2000);
+
+  // Hardware numbers change slowly: ask the router at most every 30 s.
   @override
-  Future<SystemInfo> systemInfo() => _one(() async {
+  Future<SystemInfo> systemInfo() async {
+    if (_sys != null && DateTime.now().difference(_sysAt).inSeconds < 30) return _sys!;
+    final v = await _systemInfo();
+    _sys = v;
+    _sysAt = DateTime.now();
+    return v;
+  }
+
+  Future<SystemInfo> _systemInfo() => _one(() async {
     final x = await _read('statusMgr', 'devmgr_statusmgr_lua.lua');
     final info = instances(x, 'OBJ_DEVINFO_ID').firstOrNull ?? {};
     final cpu = instances(x, 'OBJ_CPUMEMUSAGE_ID').firstOrNull ?? {};
@@ -408,7 +439,7 @@ class ZteAdapter extends RouterAdapter {
 
   @override
   Future<LanConfig> lanConfig() => _one(() async {
-    await _view('lanMgrIpv4');
+    await _view('lanMgrIpv4', reuse: true);
     final x = await _data('Localnet_LanMgrIpv4_DHCPBasicCfg_lua.lua');
     final c = instances(x, 'OBJ_Br0AndDhcpsHosCfg_ID', token: _token).firstOrNull ?? {};
     return LanConfig(
@@ -433,7 +464,15 @@ class ZteAdapter extends RouterAdapter {
   }
 
   @override
-  Future<Set<String>> blockedMacs() => _one(() async {
+  Future<Set<String>> blockedMacs() async {
+    if (_blocked != null && DateTime.now().difference(_blockedAt).inSeconds < 60) return {..._blocked!};
+    final v = await _blockedMacs();
+    _blocked = v;
+    _blockedAt = DateTime.now();
+    return {...v};
+  }
+
+  Future<Set<String>> _blockedMacs() => _one(() async {
     await _view('filterCriteria');
     final g = instances(await _data('firewall_filterglobal_lua.lua'), 'OBJ_FWBASE_ID').firstOrNull ?? {};
     if (g['MacFilterEnable'] != '1' || g['MacFilterTarget'] != 'Discard') return {};
@@ -484,6 +523,7 @@ class ZteAdapter extends RouterAdapter {
 
   @override
   Future<void> block(String mac) => _one(() async {
+    _blocked = null;
     final m = normalizeMac(mac);
     final rules = await _macRules();
     if (!rules.any((r) => tryMac(r['SrcMacAddr'] ?? '') == m)) {
@@ -495,6 +535,7 @@ class ZteAdapter extends RouterAdapter {
 
   @override
   Future<void> unblock(String mac) => _one(() async {
+    _blocked = null;
     final m = normalizeMac(mac);
     final rules = await _macRules();
     for (final r in rules.where((r) => tryMac(r['SrcMacAddr'] ?? '') == m)) {

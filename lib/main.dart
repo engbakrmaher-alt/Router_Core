@@ -33,6 +33,15 @@ ThemeData buildTheme(Palette p, Brightness b, [String font = 'Tajawal']) {
   final base = ThemeData(useMaterial3: true, colorScheme: scheme, fontFamily: 'Tajawal', brightness: b);
   return base.copyWith(
     visualDensity: Prefs.compact.value ? VisualDensity.compact : VisualDensity.standard,
+    // Every page has the same top bar and bottom bar, so a quick fade of the
+    // new page over the old one keeps them still instead of flashing.
+    pageTransitionsTheme: const PageTransitionsTheme(builders: {
+      TargetPlatform.android: QuickFadeTransitions(),
+      TargetPlatform.iOS: QuickFadeTransitions(),
+      TargetPlatform.windows: QuickFadeTransitions(),
+      TargetPlatform.macOS: QuickFadeTransitions(),
+      TargetPlatform.linux: QuickFadeTransitions(),
+    }),
     extensions: [p],
     scaffoldBackgroundColor: p.bg,
     textTheme: base.textTheme.apply(bodyColor: p.text, displayColor: p.text, fontFamily: 'Tajawal'),
@@ -143,4 +152,14 @@ class RouterCoreApp extends StatelessWidget {
       },
     );
   }
+}
+
+
+/// New page fades in within the first ~120 ms; the page below doesn't move.
+class QuickFadeTransitions extends PageTransitionsBuilder {
+  const QuickFadeTransitions();
+  @override
+  Widget buildTransitions<T>(PageRoute<T> route, BuildContext context, Animation<double> animation,
+          Animation<double> secondaryAnimation, Widget child) =>
+      FadeTransition(opacity: CurvedAnimation(parent: animation, curve: const Interval(0, 0.4, curve: Curves.easeOut)), child: child);
 }
