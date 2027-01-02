@@ -237,7 +237,6 @@ class RibbonTopBar extends StatelessWidget {
                 : const SizedBox(),
           ),
           if (s != null) ...[
-            if (!wide) IconButton(tooltip: L('بحث', 'Search'), onPressed: () => _push(context, s, const SearchScreen()), icon: const Icon(Icons.search_rounded)),
             const EventsButton(),
             IconButton(tooltip: L('الإعدادات', 'Settings'), onPressed: () => _push(context, s, SettingsScreen()), icon: const Icon(Icons.settings_outlined)),
             IconButton(tooltip: L('كل الأقسام', 'All sections'), onPressed: () => _push(context, s, const AllSectionsScreen()), icon: const Icon(Icons.menu_rounded)),
@@ -665,4 +664,84 @@ class _AllSectionsScreenState extends State<AllSectionsScreen> {
       ]),
     );
   }
+}
+
+/// One row inside a card: tinted icon square, title and subtitle, and an
+/// end widget (pill, switch...). Rows are split by a thin line.
+class RibbonRow extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+  final int tint;
+  final bool divider;
+  const RibbonRow({super.key, required this.icon, required this.title, this.subtitle, this.trailing, this.onTap, this.tint = 0, this.divider = true});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    final (fg, bg) = ribbonTint(context, tint);
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 9),
+        decoration: BoxDecoration(border: divider ? Border(bottom: BorderSide(color: p.border)) : null),
+        child: Row(children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(10)),
+            child: Icon(icon, size: 19, color: fg),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, style: TextStyle(fontWeight: FontWeight.w800, color: p.text, fontSize: 14)),
+              if (subtitle != null && subtitle!.isNotEmpty) Text(subtitle!, style: TextStyle(color: p.muted, fontSize: 11.5, height: 1.35)),
+            ]),
+          ),
+          if (trailing != null) ...[const SizedBox(width: 8), trailing!],
+        ]),
+      ),
+    );
+  }
+}
+
+/// Small rounded label in the design's soft colours: purple, green or peach.
+class RibbonPill extends StatelessWidget {
+  final String text;
+  final int tint; // 0 purple, 1 peach, 2 green
+  const RibbonPill(this.text, {super.key, this.tint = 0});
+  @override
+  Widget build(BuildContext context) {
+    final (fg, bg) = ribbonTint(context, tint);
+    return Container(
+      constraints: const BoxConstraints(minWidth: 58),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(10)),
+      child: Text(text, textAlign: TextAlign.center, style: TextStyle(color: fg, fontWeight: FontWeight.w800, fontSize: 11.5)),
+    );
+  }
+}
+
+/// Cards in two columns on wide screens (alternating), one column on phones.
+class RibbonColumns extends StatelessWidget {
+  final List<Widget> children;
+  const RibbonColumns({super.key, required this.children});
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, c) {
+        if (c.maxWidth < 860) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
+        final a = <Widget>[], b = <Widget>[];
+        for (var i = 0; i < children.length; i++) {
+          (i.isEven ? a : b).add(children[i]);
+        }
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: a)),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: b)),
+          ]),
+        );
+      });
 }

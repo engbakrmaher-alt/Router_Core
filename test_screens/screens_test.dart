@@ -19,6 +19,7 @@ import 'package:router_control/screens/dashboard_screen.dart';
 import 'package:router_control/screens/devices_screen.dart';
 import 'package:router_control/screens/ribbon.dart';
 import 'package:router_control/screens/security_screen.dart';
+import 'package:router_control/screens/settings_screen.dart';
 import 'package:router_control/screens/speed_test_screen.dart';
 import 'package:router_control/state.dart';
 import 'package:router_control/storage.dart';
@@ -96,5 +97,7 @@ void main() {
   testWidgets('devices phone', (t) async => shot(t, 'mob-02-devices', phoneShort, shell(1, DevicesScreen())));
   testWidgets('security phone', (t) async => shot(t, 'mob-05-security', phone, shell(4, SecurityScreen())));
   testWidgets('menu phone', (t) async => shot(t, 'mob-31-menu', const Size(450, 2150), const AllSectionsScreen()));
+  testWidgets('security computer', (t) async => shot(t, 'pc-05-security', const Size(1440, 1200), shell(4, SecurityScreen())));
+  testWidgets('settings computer', (t) async => shot(t, 'pc-30-settings', const Size(1440, 1400), SettingsScreen()));
   testWidgets('speed computer', (t) async => shot(t, 'pc-11-speed', const Size(1440, 1050), SpeedTestScreen()));
 }

@@ -7,6 +7,7 @@ import 'devices_screen.dart';
 import 'shell.dart';
 import 'wifi_screen.dart';
 import '../l10n.dart';
+import 'ribbon.dart';
 
 class SecurityScreen extends StatefulWidget {
   const SecurityScreen({super.key});
@@ -54,38 +55,11 @@ class _SecurityScreenState extends State<SecurityScreen> {
     return TabPage(
       icon: Icons.verified_user_outlined,
       title: tr('مركز الأمان'),
-      actions: [EventsButton()],
       onRefresh: () async {
         await s.refresh();
         await _loadWifi();
       },
       children: [
-        AppCard(
-          margin: EdgeInsets.fromLTRB(16, 18, 16, 6),
-          padding: EdgeInsets.all(20),
-          child: Row(children: [
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Pill(secure ? tr('آمنة') : trf('{0} ملاحظة', [issues]), secure ? p.success : p.warning, dot: true),
-                SizedBox(height: 10),
-                Text(secure ? tr('شبكتك في أمان') : tr('في حاجات محتاجة تتظبط'),
-                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 26, height: 1.3, color: p.text)),
-                SizedBox(height: 4),
-                Text(tr('بنراجع التشفير، الباسورد، والأجهزة الغريبة'), style: TextStyle(color: p.muted, fontSize: 12.5)),
-              ]),
-            ),
-            Container(
-              width: 84,
-              height: 84,
-              decoration: BoxDecoration(
-                color: (secure ? p.success : p.warning).withValues(alpha: 0.12),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(secure ? Icons.verified_user_rounded : Icons.gpp_maybe_rounded,
-                  size: 46, color: secure ? p.success : p.warning),
-            ),
-          ]),
-        ),
         if (s.identityWarning != null)
           AppCard(
             color: p.danger.withValues(alpha: 0.08),
@@ -95,125 +69,130 @@ class _SecurityScreenState extends State<SecurityScreen> {
               Align(alignment: AlignmentDirectional.centerEnd, child: TextButton(onPressed: s.trustCurrentRouter, child: Text(L('ده الراوتر بتاعي، صدّقه', 'This is my router, trust it')))),
             ]),
           ),
-        if (s.storage.readObject('adminWeak')['weak'] == true)
+        RibbonColumns(children: [
           AppCard(
-            color: p.warning.withValues(alpha: 0.08),
-            borderColor: p.warning.withValues(alpha: 0.4),
-            child: Row(children: [
-              Icon(Icons.password_rounded, color: p.warning),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(L('باسورد دخول الراوتر سهل أو الافتراضي. غيّره من صفحة الراوتر: Management ← System Settings ← Modify Password، واستخدم 10 حروف وأرقام على الأقل.',
-                    'The router admin password is weak or the default. Change it on the router page: Management → System Settings → Modify Password, with at least 10 letters and digits.'),
-                    style: TextStyle(color: p.text, fontSize: 13, height: 1.5)),
-              ),
-            ]),
-          ),
-        AppCard(
-          child: Row(children: [
-            Icon(Icons.http_rounded, color: p.warning),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(L('الراوتر ده بيتكلم HTTP من غير تشفير جوه الشبكة. ادخل عليه بس من شبكة بيتك، مش من واي فاي عام.',
-                  'This router talks plain HTTP inside the network. Manage it only from your own network, never from public Wi-Fi.'),
-                  style: TextStyle(color: p.muted, fontSize: 12.5, height: 1.5)),
-            ),
-          ]),
-        ),
-        SectionTitle(L('إعدادات أمان موصى بيها', 'Recommended security')),
-        AppCard(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            for (final (ok, t) in [
-              (w != null && !weakWifi, L('تشفير WPA2 أو أعلى', 'WPA2 encryption or higher')),
-              (w != null && !shortPass && !(w.isOpen), L('باسورد واي فاي 10 حروف أو أكتر', 'Wi-Fi password of 10+ characters')),
-              (s.storage.readObject('adminWeak')['weak'] != true, L('باسورد الراوتر مش الافتراضي', 'Router password is not the default')),
-              (s.storage.readObject('notif')['newDevice'] != false, L('تنبيه الأجهزة الجديدة شغال', 'New-device alerts on')),
-              (strangers.isEmpty, L('كل الأجهزة معروفة', 'All devices recognised')),
-              (s.snapshots.isNotEmpty, L('في نسخة من إعدادات الراوتر', 'A router settings snapshot exists')),
-            ])
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
+            margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: (secure ? const Color(0xFFE0F1E7) : const Color(0xFFFBE5D9)).withValues(alpha: Theme.of(context).brightness == Brightness.dark ? 0.15 : 1),
+                  borderRadius: BorderRadius.circular(14),
+                ),
                 child: Row(children: [
-                  Icon(ok ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded, size: 20, color: ok ? p.success : p.muted),
-                  const SizedBox(width: 10),
-                  Expanded(child: Text(t, style: TextStyle(color: p.text))),
+                  Container(
+                    width: 46,
+                    height: 46,
+                    decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.6), borderRadius: BorderRadius.circular(12)),
+                    child: Icon(secure ? Icons.verified_user_outlined : Icons.gpp_maybe_outlined, color: secure ? p.success : p.warning, size: 26),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(secure ? tr('شبكتك في أمان') : tr('في حاجات محتاجة تتظبط'),
+                          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 22, height: 1.3, color: secure ? p.success : p.warning)),
+                      Text(secure ? tr('بنراجع التشفير، الباسورد، والأجهزة الغريبة') : trf('{0} ملاحظة', [issues]), style: TextStyle(color: p.muted, fontSize: 12)),
+                    ]),
+                  ),
                 ]),
               ),
-            const SizedBox(height: 6),
-            Text(L('الاقتراحات دي مش بتتطبق لوحدها. كل تغيير بتعمله بنفسك من الصفحة بتاعته.', 'These are never applied silently. You make each change yourself from its page.'),
-                style: TextStyle(color: p.muted, fontSize: 12)),
-          ]),
-        ),
-        SectionTitle(tr('الفحص')),
-        _check(
-          context,
-          icon: Icons.lock_rounded,
-          title: tr('تشفير الواي فاي'),
-          value: w?.securityName ?? (_wifiError != null ? tr('مش متاح') : '...'),
-          ok: w == null ? null : !weakWifi,
-          hint: weakWifi ? tr('خلّيه WPA2 أو أعلى من إعدادات الواي فاي') : null,
-          onTap: () => _openWifi(context),
-        ),
-        _check(
-          context,
-          icon: Icons.password_rounded,
-          title: tr('قوة باسورد الواي فاي'),
-          value: w == null ? '...' : (w.isOpen ? tr('مفيش باسورد') : (shortPass ? tr('قصير') : tr('كويس'))),
-          ok: w == null ? null : !(shortPass || w.isOpen),
-          hint: shortPass ? tr('استخدم 10 حروف وأرقام على الأقل') : null,
-          onTap: () => _openWifi(context),
-        ),
-        _check(
-          context,
-          icon: Icons.visibility_off_rounded,
-          title: tr('إخفاء اسم الشبكة'),
-          value: w == null ? '...' : (w.hidden ? tr('مخفية') : tr('ظاهرة')),
-          ok: w == null ? null : true,
-          onTap: () => _openWifi(context),
-        ),
-        _check(
-          context,
-          icon: Icons.devices_other_rounded,
-          title: tr('أجهزة غريبة'),
-          value: strangers.isEmpty ? tr('مفيش') : trf('{0} جهاز', [strangers.length]),
-          ok: strangers.isEmpty,
-          hint: strangers.isEmpty ? null : tr('راجعهم تحت وسمّي اللي تعرفه أو احظره'),
-        ),
-        AppCard(
-          child: Row(children: [
-            IconTile(Icons.notifications_active_rounded, color: p.primary),
-            SizedBox(width: 12),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(tr('تنبيه الأجهزة الجديدة'), style: TextStyle(fontWeight: FontWeight.w800, color: p.text)),
-                Text(tr('رسالة أول ما جهاز جديد يدخل الشبكة'), style: TextStyle(color: p.muted, fontSize: 12.5)),
-              ]),
-            ),
-            Switch(
-              value: s.storage.newDeviceAlerts,
-              onChanged: (v) async {
-                await s.storage.setNewDeviceAlerts(v);
-                setState(() {});
-              },
-            ),
-          ]),
-        ),
-        if (strangers.isNotEmpty) ...[
-          SectionTitle(tr('أجهزة محتاجة مراجعة')),
-          for (final d in strangers) DeviceTile(mac: d.mac, device: d),
-        ],
-        SectionTitle(trf('الأجهزة الموثوقة ({0})', [trusted.length])),
-        for (final d in trusted)
-          AppCard(
-            padding: EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            onTap: () => openDeviceSheet(context, d.mac),
-            child: Row(children: [
-              Icon(deviceIcon(d.hostname, d.interface), color: p.primary),
-              SizedBox(width: 12),
-              Expanded(child: Text(s.nameOf(d.mac, d.hostname), style: TextStyle(color: p.text, fontWeight: FontWeight.w700))),
-              Icon(Icons.verified_rounded, color: p.success, size: 20),
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(color: const Color(0xFFFBE5D9).withValues(alpha: Theme.of(context).brightness == Brightness.dark ? 0.15 : 1), borderRadius: BorderRadius.circular(10)),
+                child: Text(L('HTTP · اتصال الراوتر داخل الشبكة غير مشفر. استخدم شبكة موثوقة، مش واي فاي عام.', 'HTTP · the router connection inside the network is not encrypted. Use a trusted network, never public Wi-Fi.'),
+                    style: const TextStyle(color: Color(0xFFC8643F), fontSize: 12, height: 1.45)),
+              ),
+              if (s.storage.readObject('adminWeak')['weak'] == true) ...[
+                const SizedBox(height: 8),
+                Text(L('باسورد دخول الراوتر سهل أو الافتراضي. غيّره من صفحة الراوتر: Management ← System Settings ← Modify Password، واستخدم 10 حروف وأرقام على الأقل.',
+                    'The router admin password is weak or the default. Change it on the router page: Management → System Settings → Modify Password, with at least 10 letters and digits.'),
+                    style: TextStyle(color: p.warning, fontSize: 12.5, height: 1.5)),
+              ],
             ]),
           ),
+          RibbonCard(
+            icon: Icons.verified_user_outlined,
+            title: L('إعدادات أمان موصى بيها', 'Recommended security'),
+            child: Column(children: [
+              for (final (ok, t) in [
+                (w != null && !weakWifi, L('تشفير WPA2 أو أعلى', 'WPA2 encryption or higher')),
+                (w != null && !shortPass && !(w.isOpen), L('باسورد واي فاي 10 حروف أو أكتر', 'Wi-Fi password of 10+ characters')),
+                (s.storage.readObject('adminWeak')['weak'] != true, L('باسورد الراوتر مش الافتراضي', 'Router password is not the default')),
+                (s.storage.readObject('notif')['newDevice'] != false, L('تنبيه الأجهزة الجديدة شغال', 'New-device alerts on')),
+                (strangers.isEmpty, L('كل الأجهزة معروفة', 'All devices recognised')),
+                (s.snapshots.isNotEmpty, L('في نسخة من إعدادات الراوتر', 'A router settings snapshot exists')),
+              ])
+                RibbonRow(icon: Icons.check_rounded, title: t, trailing: RibbonPill(ok ? L('مكتمل', 'Done') : L('راجع', 'Review'), tint: ok ? 2 : 0)),
+              const SizedBox(height: 6),
+              Text(L('الاقتراحات دي مش بتتطبق لوحدها. كل تغيير بتعمله بنفسك من الصفحة بتاعته.', 'These are never applied silently. You make each change yourself from its page.'),
+                  style: TextStyle(color: p.muted, fontSize: 11.5)),
+            ]),
+          ),
+          RibbonCard(
+            icon: Icons.verified_user_outlined,
+            title: tr('الفحص'),
+            child: Column(children: [
+              RibbonRow(
+                icon: Icons.lock_outline_rounded,
+                title: tr('تشفير الواي فاي'),
+                subtitle: weakWifi ? tr('خلّيه WPA2 أو أعلى من إعدادات الواي فاي') : null,
+                trailing: RibbonPill(w?.securityName ?? (_wifiError != null ? tr('مش متاح') : '...'), tint: w != null && weakWifi ? 1 : 0),
+                onTap: () => _openWifi(context),
+              ),
+              RibbonRow(
+                icon: Icons.lock_outline_rounded,
+                title: tr('قوة باسورد الواي فاي'),
+                subtitle: shortPass ? tr('استخدم 10 حروف وأرقام على الأقل') : null,
+                trailing: RibbonPill(w == null ? '...' : (w.isOpen ? tr('مفيش باسورد') : (shortPass ? tr('قصير') : tr('كويس'))), tint: w != null && (shortPass || w.isOpen) ? 1 : 0),
+                onTap: () => _openWifi(context),
+              ),
+              RibbonRow(
+                icon: Icons.wifi_rounded,
+                title: tr('إخفاء اسم الشبكة'),
+                trailing: RibbonPill(w == null ? '...' : (w.hidden ? tr('مخفية') : tr('ظاهرة'))),
+                onTap: () => _openWifi(context),
+              ),
+              RibbonRow(
+                icon: Icons.devices_outlined,
+                tint: 1,
+                title: tr('أجهزة غريبة'),
+                subtitle: strangers.isEmpty ? null : tr('راجعهم تحت وسمّي اللي تعرفه أو احظره'),
+                trailing: RibbonPill(strangers.isEmpty ? tr('مفيش') : trf('{0} جهاز', [strangers.length]), tint: strangers.isEmpty ? 0 : 1),
+              ),
+              RibbonRow(
+                icon: Icons.notifications_none_rounded,
+                title: tr('تنبيه الأجهزة الجديدة'),
+                trailing: Switch(
+                  value: s.storage.newDeviceAlerts,
+                  onChanged: (v) async {
+                    await s.storage.setNewDeviceAlerts(v);
+                    setState(() {});
+                  },
+                ),
+              ),
+            ]),
+          ),
+          if (strangers.isNotEmpty)
+            RibbonCard(
+              icon: Icons.gpp_maybe_outlined,
+              title: tr('أجهزة محتاجة مراجعة'),
+              child: Column(children: [for (final d in strangers) DeviceTile(flat: true, mac: d.mac, device: d)]),
+            ),
+          RibbonCard(
+            icon: Icons.devices_outlined,
+            title: trf('الأجهزة الموثوقة ({0})', [trusted.length]),
+            child: Column(children: [
+              for (final d in trusted)
+                RibbonRow(
+                  icon: deviceIcon(d.hostname, d.interface),
+                  title: s.nameOf(d.mac, d.hostname),
+                  trailing: RibbonPill(L('موثوق', 'Trusted'), tint: 2),
+                  onTap: () => openDeviceSheet(context, d.mac),
+                ),
+            ]),
+          ),
+        ]),
       ],
     );
   }

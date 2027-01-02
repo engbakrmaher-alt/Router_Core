@@ -10,6 +10,7 @@ import 'common.dart';
 import 'shell.dart';
 import '../l10n.dart';
 import 'device_extras.dart';
+import 'ribbon.dart';
 
 enum _Filter { all, online, blocked, fresh }
 
@@ -62,14 +63,13 @@ class _DevicesScreenState extends State<DevicesScreen> {
       title: tr('إدارة الأجهزة'),
       onRefresh: () => s.refresh(),
       actions: [
-        EventsButton(),
         IconButton(tooltip: tr('تحديث'), icon: Icon(Icons.refresh_rounded), onPressed: () => s.refresh()),
       ],
       children: [
-        PageHeading(tr('أجهزة'), tr('شوف مين على الشبكة، سمّي الأجهزة، واقطع النت عن أي حد بلمسة.'), highlight: tr('شبكتك')),
-        Padding(
-          padding: EdgeInsets.fromLTRB(16, 6, 16, 6),
-          child: TextField(
+        AppCard(
+          margin: EdgeInsets.fromLTRB(12, 0, 12, 6),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        TextField(
             onChanged: (v) => setState(() => _q = v),
             decoration: InputDecoration(
               hintText: tr('دوّر بالاسم أو الـ IP أو الـ MAC'),
@@ -77,10 +77,9 @@ class _DevicesScreenState extends State<DevicesScreen> {
               contentPadding: EdgeInsets.symmetric(vertical: 12),
             ),
           ),
-        ),
+        SizedBox(height: 8),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
-          padding: EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           child: Row(children: [
             for (final f in _Filter.values)
               Padding(
@@ -101,6 +100,8 @@ class _DevicesScreenState extends State<DevicesScreen> {
                   }),
                 ),
               ),
+          ]),
+        ),
           ]),
         ),
         if (s.error != null) ErrorBox(s.error!, onRetry: s.refresh),
@@ -154,22 +155,54 @@ class _DevicesScreenState extends State<DevicesScreen> {
               ]),
             ]),
           ),
-        for (final r in shown)
-          DeviceTile(mac: r.mac, device: r.d, selected: _sel.isEmpty ? null : _sel.contains(r.mac), onSelect: () => _toggleSel(r.mac)),
-        if (_filter == _Filter.all && q.isEmpty && s.offlineKnown.isNotEmpty) ...[
-          SectionTitle(L('آخر ظهور (مش متصلين دلوقتي)', 'Last seen (offline now)')),
-          for (final (mac, seen) in s.offlineKnown.take(15))
-            AppCard(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              onTap: () => openDeviceSheet(context, mac),
-              child: Row(children: [
-                Icon(iconFor(s, mac), color: p.muted),
-                const SizedBox(width: 12),
-                Expanded(child: Text(s.nameOf(mac), style: TextStyle(color: p.text, fontWeight: FontWeight.w700))),
-                Text(fmtAgo(seen), style: TextStyle(color: p.muted, fontSize: 12.5)),
-              ]),
-            ),
-        ],
+        LayoutBuilder(builder: (context, c) {
+          final list = shown.isEmpty
+              ? null
+              : RibbonCard(
+                  icon: Icons.devices_outlined,
+                  title: L('أجهزة شبكتك', 'Your network devices'),
+                  child: Column(children: [
+                    for (final r in shown)
+                      DeviceTile(flat: true, mac: r.mac, device: r.d, selected: _sel.isEmpty ? null : _sel.contains(r.mac), onSelect: () => _toggleSel(r.mac)),
+                  ]),
+                );
+          final seen = _filter == _Filter.all && q.isEmpty && s.offlineKnown.isNotEmpty
+              ? RibbonCard(
+                  icon: Icons.history_rounded,
+                  title: L('آخر ظهور', 'Last seen'),
+                  child: Column(children: [
+                    for (final (mac, at) in s.offlineKnown.take(15))
+                      InkWell(
+                        onTap: () => openDeviceSheet(context, mac),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          decoration: BoxDecoration(border: Border(bottom: BorderSide(color: p.border))),
+                          child: Row(children: [
+                            IconTile(s.blocked.contains(mac) ? Icons.block_rounded : iconFor(s, mac), size: 38),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                Text(s.nameOf(mac), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.text, fontWeight: FontWeight.w800)),
+                                Text(L('غير متصل • ${fmtAgo(at)}', 'Offline • ${fmtAgo(at)}'), style: TextStyle(color: p.muted, fontSize: 12)),
+                              ]),
+                            ),
+                            if (s.blocked.contains(mac))
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                                decoration: BoxDecoration(color: p.accentSoft, borderRadius: BorderRadius.circular(10)),
+                                child: Text(L('محظور', 'Blocked'), style: TextStyle(color: p.primary, fontWeight: FontWeight.w800, fontSize: 11.5)),
+                              ),
+                          ]),
+                        ),
+                      ),
+                  ]),
+                )
+              : null;
+          if (c.maxWidth >= 860 && list != null && seen != null) {
+            return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: list), Expanded(child: seen)]);
+          }
+          return Column(children: [if (list != null) list, if (seen != null) seen]);
+        }),
       ],
     );
   }
@@ -207,7 +240,8 @@ class DeviceTile extends StatelessWidget {
   final ConnectedDevice? device;
   final bool? selected; // non-null = selection mode
   final VoidCallback? onSelect;
-  const DeviceTile({super.key, required this.mac, this.device, this.selected, this.onSelect});
+  final bool flat; // a row inside a card instead of its own card
+  const DeviceTile({super.key, required this.mac, this.device, this.selected, this.onSelect, this.flat = false});
 
   @override
   Widget build(BuildContext context) {
@@ -221,16 +255,30 @@ class DeviceTile extends StatelessWidget {
     final busy = s.working.contains(mac);
     final color = blocked ? p.danger : p.primary;
 
+    Widget wrap(Widget row) => flat
+        ? InkWell(
+            onTap: selected != null ? onSelect : () => openDeviceSheet(context, mac),
+            child: Container(
+              padding: EdgeInsets.symmetric(vertical: 8),
+              decoration: BoxDecoration(
+                color: selected == true ? p.accentSoft : null,
+                border: Border(bottom: BorderSide(color: p.border)),
+              ),
+              child: row,
+            ),
+          )
+        : AppCard(
+            color: selected == true ? p.accentSoft : null,
+            padding: EdgeInsets.fromLTRB(14, 12, 8, 12),
+            borderColor: blocked ? p.danger.withValues(alpha: 0.35) : null,
+            onTap: selected != null ? onSelect : () => openDeviceSheet(context, mac),
+            child: row,
+          );
     return GestureDetector(
       onLongPress: onSelect,
-      child: AppCard(
-      color: selected == true ? p.accentSoft : null,
-      padding: EdgeInsets.fromLTRB(14, 12, 8, 12),
-      borderColor: blocked ? p.danger.withValues(alpha: 0.35) : null,
-      onTap: selected != null ? onSelect : () => openDeviceSheet(context, mac),
-      child: Row(children: [
+      child: wrap(Row(children: [
         if (selected != null) Checkbox(value: selected, onChanged: (_) => onSelect?.call()),
-        IconTile(blocked ? Icons.block_rounded : iconFor(s, mac, d?.hostname, d?.interface ?? ''), color: color),
+        IconTile(blocked ? Icons.block_rounded : iconFor(s, mac, d?.hostname, d?.interface ?? ''), color: flat ? p.primary : color, size: flat ? 38 : 46),
         SizedBox(width: 12),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -240,7 +288,7 @@ class DeviceTile extends StatelessWidget {
                 child: Text(s.nameOf(mac, d?.hostname),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: p.text)),
+                    style: TextStyle(fontSize: flat ? 15 : 16, fontWeight: FontWeight.w800, color: p.text)),
               ),
             ]),
             SizedBox(height: 3),
@@ -262,8 +310,8 @@ class DeviceTile extends StatelessWidget {
         busy
             ? SizedBox(width: 52, height: 24, child: Center(child: CircularProgressIndicator(strokeWidth: 2)))
             : Switch(value: !blocked, onChanged: (allow) => toggleDevice(context, s, mac, !allow)),
-      ]),
-    ));
+      ])),
+    );
   }
 }
 
