@@ -13,6 +13,7 @@ import '../ui.dart';
 import 'common.dart';
 import '../services/router_backup.dart';
 import '../state.dart';
+import '../storage.dart';
 import 'diagnostics_screen.dart';
 import 'home_layout_screen.dart';
 import 'lock_screen.dart';
@@ -176,9 +177,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
       final r = await FilePicker.platform.pickFiles(type: FileType.any, withData: true);
       final data = r?.files.single.bytes;
       if (data == null) return;
-      final n = await s.storage.importAll(jsonDecode(utf8.decode(data)) as Map<String, dynamic>);
+      if (data.length > AppStorage.maxImportBytes) {
+        throw L('الملف كبير قوي (${(data.length / 1048576).toStringAsFixed(1)} ميجا). الحد 8 ميجا.', 'The file is too large (${(data.length / 1048576).toStringAsFixed(1)} MB). The limit is 8 MB.');
+      }
+      final decoded = jsonDecode(utf8.decode(data));
+      if (decoded is! Map) throw L('الملف ده مش JSON سليم', 'This is not a valid JSON file');
+      final j = Map<String, dynamic>.from(decoded);
+      final unknown = AppStorage.unknownFields(j);
+      if (unknown.isNotEmpty && mounted) {
+        final go = await confirmDialog(context, L('حقول مش معروفة', 'Unknown fields'),
+            L('الملف فيه حقول التطبيق مش عارفها وهيتجاهلها: ${unknown.join(', ')}. تكمل؟', 'The file has fields the app doesn\'t know and will ignore: ${unknown.join(', ')}. Continue?'));
+        if (go != true) return;
+      }
+      final n = await s.storage.importAll(j);
+      final skipped = s.storage.lastImportSkipped;
       if (mounted) {
-        await confirmDialog(context, tr('اترجعت'), trf('رجّعنا {0} إعداد. اقفل التطبيق وافتحه تاني عشان كل حاجة تظهر.', [n]), ok: tr('تمام'));
+        await confirmDialog(
+            context,
+            tr('اترجعت'),
+            trf('رجّعنا {0} إعداد. اقفل التطبيق وافتحه تاني عشان كل حاجة تظهر.', [n]) +
+                (skipped.isEmpty ? '' : L('\n\nاتجاهلنا ${skipped.length}:\n${skipped.take(10).join('\n')}', '\n\nSkipped ${skipped.length}:\n${skipped.take(10).join('\n')}')),
+            ok: tr('تمام'));
       }
     } catch (e) {
       if (mounted) snack(context, '$e', error: true);

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'reauth.dart';
 
 import '../router/router_adapter.dart';
 import '../state.dart';
@@ -176,7 +177,10 @@ class _WifiScreenState extends State<WifiScreen> {
                         prefixIcon: Icon(Icons.lock_rounded),
                         suffixIcon: IconButton(
                           icon: Icon(_showPass ? Icons.visibility_off_rounded : Icons.visibility_rounded),
-                          onPressed: () => setState(() => _showPass = !_showPass),
+                          onPressed: () async {
+                            if (!_showPass && !await reauth(context, why: L('عشان تشوف باسورد الواي فاي', 'To see the Wi-Fi password'))) return;
+                            setState(() => _showPass = !_showPass);
+                          },
                         ),
                       ),
                     ),

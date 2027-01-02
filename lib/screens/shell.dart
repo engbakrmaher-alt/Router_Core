@@ -64,6 +64,9 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
 
   Future<void> _checkUpdateQuietly() async {
     try {
+      // the user can postpone optional update reminders for a while
+      final until = (widget.storage.readObject('updateCfg')['snoozeUntil'] as num?)?.toInt() ?? 0;
+      if (DateTime.now().millisecondsSinceEpoch < until) return;
       final u = await Updater.check();
       if (u == null || !mounted) return;
       _messenger.currentState?.showSnackBar(SnackBar(

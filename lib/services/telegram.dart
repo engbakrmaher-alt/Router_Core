@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import '../state.dart';
 import '../ui.dart' show fmtBytes, fmtRate;
 import '../l10n.dart';
+import '../platform_bits.dart';
 
 /// Control the network from anywhere through your own Telegram bot.
 /// The app (best: the Windows copy left running at home) asks Telegram for
@@ -68,6 +69,10 @@ class TelegramRemote {
 
   Future<void> _loop(String token) async {
     while (running) {
+      if (NetGate.offline) {
+        await Future<void>.delayed(const Duration(seconds: 30));
+        continue;
+      }
       try {
         final res = await _client!
             .get(Uri.parse('https://api.telegram.org/bot$token/getUpdates?timeout=25&offset=$_offset'))
@@ -101,6 +106,7 @@ class TelegramRemote {
   }
 
   Future<void> _send(String token, int chat, String text) async {
+    if (NetGate.offline) return;
     try {
       await http.post(
         Uri.parse('https://api.telegram.org/bot$token/sendMessage'),

@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 import '../l10n.dart';
+import '../platform_bits.dart';
 
 /// Checks GitHub Releases for a newer build.
 /// The CI bakes its run number into the app with --dart-define=APP_BUILD=N
@@ -68,6 +69,7 @@ class Updater {
   /// Returns the latest release, or null if there's nothing newer.
   /// Throws a readable message when GitHub can't be reached.
   static Future<AppUpdate?> check({bool includeSame = false}) async {
+    if (NetGate.offline) throw NetGate.reason;
     final http.Response res;
     try {
       res = await http.get(

@@ -26,6 +26,21 @@ import 'speed_test_screen.dart';
 import 'usage_screen.dart';
 import 'ussd_screen.dart';
 import 'wifi_screen.dart';
+import '../extras.dart';
+import 'advanced_control_screen.dart';
+import 'automations_screen.dart';
+import 'calculators_screen.dart';
+import 'capabilities_screen.dart';
+import 'device_extras.dart';
+import 'guest_screen.dart';
+import 'insights_screen.dart';
+import 'latency_lab_screen.dart';
+import 'migration_screen.dart';
+import 'privacy_center_screen.dart';
+import 'release_center_screen.dart';
+import 'reports_center_screen.dart';
+import 'signal_spots_screen.dart';
+import 'workday_screen.dart';
 
 /// Lets pages outside the shell switch its tabs.
 class ShellNav {
@@ -107,6 +122,35 @@ List<Destination> toolPages(AppState s) => [
       Destination('glossary', Icons.menu_book_rounded, L('معاني الكلمات الفنية', 'Glossary'), keywords: ['rsrp', 'dns', 'معنى'], page: () => const GlossaryScreen()),
       Destination('help', Icons.help_outline_rounded, L('المساعدة والدعم', 'Help & support'),
           keywords: ['help', 'faq', 'bug', 'مشكلة', 'دليل'], page: () => const HelpScreen()),
+      Destination('insights', Icons.query_stats_rounded, L('تحليل أعمق', 'Insights'),
+          keywords: ['heatmap', 'percentile', 'خريطة حرارية', 'توقع', 'forecast', 'فجوات'], page: () => const InsightsScreen()),
+      if (Extras.flag(s, 'latencyLab'))
+        Destination('latency', Icons.network_ping_rounded, L('معمل الاستجابة', 'Latency lab'),
+            keywords: ['ping', 'dns', 'tls', 'tcp', 'ipv6', 'استجابة'], page: () => const LatencyLabScreen()),
+      Destination('calc', Icons.calculate_outlined, L('حاسبات النت', 'Internet calculators'),
+          keywords: ['mbps', 'MB/s', 'حاسبة', 'calculator', 'ألعاب', 'games'], page: () => const CalculatorsScreen()),
+      if (Extras.flag(s, 'signalSpots'))
+        Destination('spots', Icons.add_location_alt_rounded, L('أحسن مكان للراوتر', 'Best spot for the router'),
+            keywords: ['rsrp', 'sinr', 'مكان', 'placement', 'تغطية', 'coverage'], page: () => const SignalSpotsScreen()),
+      if (Extras.flag(s, 'rules2'))
+        Destination('automation', Icons.account_tree_rounded, L('الأتمتة المتقدمة', 'Advanced automation'),
+            keywords: ['rules', 'قاعدة', 'قواعد', 'automation', 'أتمتة'], page: () => const AutomationsScreen()),
+      Destination('reportsCenter', Icons.summarize_rounded, L('مركز التقارير', 'Reports center'),
+          keywords: ['pdf', 'goals', 'أهداف', 'صيانة', 'maintenance', 'أرشيف'], page: () => const ReportsCenterScreen()),
+      Destination('groups', Icons.label_rounded, L('الوسوم والمجموعات', 'Tags & groups'), keywords: ['tags', 'وسم', 'وسوم'], page: () => const DeviceGroupsScreen()),
+      Destination('guest', Icons.co_present_rounded, L('وضع الضيوف', 'Guest mode'), keywords: ['guest', 'ضيوف', 'qr', 'كارت'], page: () => const GuestSetupScreen()),
+      Destination('caps', Icons.fact_check_outlined, L('قدرات الراوتر', 'Router capabilities'),
+          keywords: ['support', 'مدعوم', 'pmf', 'wpa3', 'mode', 'وضع'], page: () => const CapabilitiesScreen()),
+      Destination('privacy', Icons.privacy_tip_outlined, L('الخصوصية والبيانات', 'Privacy & data'),
+          keywords: ['privacy', 'خصوصية', 'offline', 'مساحة', 'storage'], page: () => const PrivacyCenterScreen()),
+      Destination('advanced', Icons.tune_rounded, L('التحكم المتقدم', 'Advanced control'),
+          keywords: ['window', 'طارئ', 'flags', 'تجريبي', 'compact', 'اهتزاز'], page: () => const AdvancedControlScreen()),
+      Destination('migration', Icons.move_up_rounded, L('نقل لراوتر جديد', 'Move to a new router'),
+          keywords: ['migrate', 'نقل', 'استبدال', 'replace'], page: () => const MigrationScreen(), proOnly: true),
+      Destination('workday', Icons.work_history_rounded, L('يوم الشغل والموقع', 'Workday & site'),
+          keywords: ['shift', 'وردية', 'تسليم', 'checklist', 'موقع'], page: () => const WorkdayScreen(), proOnly: true),
+      Destination('releases', Icons.new_releases_outlined, L('الإصدارات والدعم', 'Releases & support'),
+          keywords: ['install', 'تثبيت', 'security', 'ثغرة', 'requirements'], page: () => const ReleaseCenterScreen()),
       Destination('settings', Icons.settings_outlined, L('الإعدادات', 'Settings'),
           keywords: ['theme', tr('ثيم'), tr('لغة'), 'language', 'dark', tr('ليلي'), tr('قفل'), 'backup', tr('تحديث'), 'update'],
           page: () => SettingsScreen()),

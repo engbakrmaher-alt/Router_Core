@@ -142,13 +142,36 @@ class AppStorage {
         },
       };
 
+  /// Largest backup file the app accepts (protects memory on phones).
+  static const maxImportBytes = 8 * 1024 * 1024;
+
+  /// What the last import skipped, with the reason, for the report.
+  List<String> lastImportSkipped = [];
+
+  /// Fields in the file the app doesn't know (shown before importing).
+  static List<String> unknownFields(Map<String, dynamic> j) =>
+      [for (final k in j.keys) if (!const {'app', 'version', 'saved', 'data'}.contains(k)) k];
+
   Future<int> importAll(Map<String, dynamic> j) async {
     if (j['app'] != 'Router Core' || j['data'] is! Map) throw 'الملف ده مش نسخة احتياطية من Router Core';
+    lastImportSkipped = [];
     var n = 0;
     for (final e in (j['data'] as Map).entries) {
       final k = '${e.key}';
       final v = e.value;
       if (_backupSkip.contains(k)) continue;
+      if (k.length > 64 || k.contains('password') || k.startsWith('rc_')) {
+        lastImportSkipped.add('$k: not allowed');
+        continue;
+      }
+      if (v is String && (v.startsWith('[') || v.startsWith('{'))) {
+        try {
+          jsonDecode(v);
+        } catch (_) {
+          lastImportSkipped.add('$k: broken JSON');
+          continue;
+        }
+      }
       if (v is bool) {
         await _prefs.setBool(k, v);
       } else if (v is int) {
@@ -160,6 +183,7 @@ class AppStorage {
       } else if (v is List) {
         await _prefs.setStringList(k, [for (final x in v) '$x']);
       } else {
+        lastImportSkipped.add('$k: unsupported value');
         continue;
       }
       n++;

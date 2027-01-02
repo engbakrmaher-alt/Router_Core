@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../records.dart';
 import '../services/speed_test.dart';
 import '../ui.dart';
 import 'common.dart';
@@ -61,6 +62,8 @@ class _SpeedTestScreenState extends State<SpeedTestScreen> {
             trf('اختبار سرعة: تحميل {0} / رفع {1} ميجابت، بنج {2}ms', [r.downMbps.toStringAsFixed(1), r.upMbps.toStringAsFixed(1), r.pingMs.toStringAsFixed(0)]));
       }
     } catch (e) {
+      // kept apart from real results: an unfinished test is not a failure
+      await Records(s.storage, 'incompleteTests', max: 100).add({'what': L('اختبار السرعة', 'Speed test'), 'why': '$e', 'stage': _stage});
       if (mounted) setState(() => _error = '$e');
     } finally {
       if (mounted) setState(() => _running = false);

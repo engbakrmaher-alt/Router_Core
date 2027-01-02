@@ -29,6 +29,7 @@ import 'speed_test_screen.dart';
 import 'usage_screen.dart';
 import 'ussd_screen.dart';
 import 'wifi_screen.dart';
+import '../extras.dart';
 
 class DashboardScreen extends StatelessWidget {
   final void Function(int tab) onOpenTab;
@@ -114,6 +115,15 @@ class DashboardScreen extends StatelessWidget {
         else ...[
           SizedBox(height: 8),
           if (s.error != null) ErrorBox(s.error!, onRetry: s.refresh),
+          if ('${Extras.site(s)['note'] ?? ''}'.trim().isNotEmpty)
+            AppCard(
+              color: context.pal.accentSoft,
+              child: Row(children: [
+                Icon(Icons.campaign_rounded, color: context.pal.primary),
+                const SizedBox(width: 10),
+                Expanded(child: Text('${Extras.site(s)['note']}', style: TextStyle(color: context.pal.text, height: 1.45))),
+              ]),
+            ),
           for (final id in Prefs.homeOrder)
             if (!hidden.contains(id) && (id != 'system' || Prefs.pro.value)) _section(context, s, id),
           Center(

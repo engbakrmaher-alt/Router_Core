@@ -13,6 +13,10 @@ import '../services/updater.dart';
 import '../state.dart';
 import '../ui.dart';
 import 'common.dart';
+import 'calculators_screen.dart';
+import 'capabilities_screen.dart';
+import 'latency_lab_screen.dart';
+import 'signal_spots_screen.dart';
 
 /// Network toolbox: calculators, checks and the diagnostics bundle.
 class ToolsHubScreen extends StatelessWidget {
@@ -47,6 +51,10 @@ class ToolsHubScreen extends StatelessWidget {
         tile(Icons.settings_input_antenna_rounded, L('فحص منفذ أو خدمة', 'Check a port or service'), L('هل الخدمة شغالة؟ وشهادة TLS بتاعتها', 'Is it up? Plus its TLS certificate'), const ServiceCheckScreen()),
         tile(Icons.calculate_rounded, L('حاسبة الشبكات الفرعية', 'Subnet calculator'), 'Subnet / CIDR', const SubnetScreen()),
         tile(Icons.compare_arrows_rounded, L('محوّل الوحدات', 'Unit converter'), 'Mbps ⇄ MB/s • GB ⇄ GiB', const ConverterScreen()),
+        tile(Icons.network_ping_rounded, L('معمل الاستجابة', 'Latency lab'), L('الراوتر ضد النت، DNS وTLS وIPv6', 'Router vs internet, DNS, TLS and IPv6'), const LatencyLabScreen()),
+        tile(Icons.calculate_outlined, L('حاسبات النت', 'Internet calculators'), L('استهلاك، وقت تحميل، سرعة مطلوبة', 'Data, download time, speed needed'), const CalculatorsScreen()),
+        tile(Icons.add_location_alt_rounded, L('أحسن مكان للراوتر', 'Best spot for the router'), L('قيس الإشارة في أكتر من مكان وقارن', 'Measure signal in several spots and compare'), const SignalSpotsScreen()),
+        tile(Icons.fact_check_outlined, L('قدرات الراوتر', 'Router capabilities'), L('إيه اللي يتقري وإيه اللي يتعدل', 'What can be read and what can be changed'), const CapabilitiesScreen()),
         tile(Icons.fact_check_rounded, L('قايمة تحقق قبل التغيير', 'Pre-change checklist'), L('قبل ما تغيّر إعدادات الشبكة', 'Before changing network settings'), const ChecklistScreen()),
         AppCard(
           onTap: () => exportBundle(context, s),

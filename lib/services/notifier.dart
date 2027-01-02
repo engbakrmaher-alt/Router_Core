@@ -31,19 +31,33 @@ class Notifier {
     }
   }
 
-  static Future<void> show(String title, String body, {String channel = 'alerts'}) async {
+  /// [cfg] comes from the notification settings:
+  /// lockPreview (show text on the lock screen), critSound, vib_<channel>.
+  static Future<void> show(String title, String body, {String channel = 'alerts', Map<String, dynamic> cfg = const {}}) async {
     if (!_ready) return;
     try {
+      final vibrate = cfg['vib_$channel'] != false;
+      final sound = channel != 'critical' || cfg['critSound'] != false;
+      final id = '$channel${vibrate ? '' : '_nv'}${sound ? '' : '_ns'}';
+      final name = switch (channel) {
+        'usage' => tr('استهلاك الباقة'),
+        'critical' => L('تنبيهات حرجة', 'Critical alerts'),
+        _ => tr('تنبيهات الشبكة'),
+      };
+      final hide = cfg['lockPreview'] != true;
       await _plugin.show(
         _id++ % 1000,
         title,
         body,
         NotificationDetails(
           android: AndroidNotificationDetails(
-            channel,
-            channel == 'usage' ? tr('استهلاك الباقة') : tr('تنبيهات الشبكة'),
-            importance: Importance.high,
+            id,
+            name,
+            importance: channel == 'critical' ? Importance.max : Importance.high,
             priority: Priority.high,
+            enableVibration: vibrate,
+            playSound: sound,
+            visibility: hide ? NotificationVisibility.private : NotificationVisibility.public,
           ),
           windows: WindowsNotificationDetails(),
         ),

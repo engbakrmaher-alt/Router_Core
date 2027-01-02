@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:http/http.dart' as http;
 import '../l10n.dart';
+import '../platform_bits.dart';
 
 class SpeedResult {
   final double pingMs;
@@ -37,6 +38,7 @@ class SpeedTest {
   static const _base = 'https://speed.cloudflare.com';
 
   static Future<SpeedResult> run(void Function(String stage, double progress) onProgress, {String? downloadUrl, int sizeMb = 25}) async {
+    if (NetGate.offline) throw NetGate.reason;
     final client = http.Client();
     try {
       // Ping, latency, jitter and loss: 20 tiny requests

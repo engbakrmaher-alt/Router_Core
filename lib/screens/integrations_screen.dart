@@ -132,14 +132,63 @@ class _IntegrationsScreenState extends State<IntegrationsScreen> {
                     child: Text(L('دوس لنسخ سر التوقيع • ${(h['kinds'] as List).isEmpty ? 'كل الأحداث' : (h['kinds'] as List).join(', ')}', 'Tap to copy the signing secret • ${(h['kinds'] as List).isEmpty ? 'all events' : (h['kinds'] as List).join(', ')}'),
                         style: TextStyle(color: p.muted, fontSize: 12)),
                   ),
+                  Text(
+                      [
+                        h['lastOk'] == null ? L('لسه ما وصلش رد سليم', 'No good reply yet') : L('آخر رد سليم ${fmtAgo(DateTime.fromMillisecondsSinceEpoch((h['lastOk'] as num).toInt()))}', 'Last good reply ${fmtAgo(DateTime.fromMillisecondsSinceEpoch((h['lastOk'] as num).toInt()))}'),
+                        if (h['criticalOnly'] == true) L('الحرجة بس', 'critical only'),
+                        if (((h['minGap'] as num?) ?? 0) > 0) L('مرة كل ${h['minGap']} ث', 'at most every ${h['minGap']} s'),
+                      ].join(' • '),
+                      style: TextStyle(color: p.muted, fontSize: 11.5)),
+                  if (h['lastError'] != null) Text('⚠️ ${h['lastError']}', style: TextStyle(color: p.warning, fontSize: 11.5)),
                 ]),
               ),
-              IconButton(icon: Icon(Icons.delete_outline_rounded, color: p.danger), onPressed: () async {
-                await api.removeHook('${h['id']}');
-                setState(() {});
-              }),
+              PopupMenuButton<String>(
+                onSelected: (v) async {
+                  if (v == 'test') {
+                    final r = await api.sendTest(h);
+                    if (context.mounted) snack(context, L('نتيجة الاختبار: $r', 'Test result: $r'));
+                  } else if (v == 'critical') {
+                    h['criticalOnly'] = h['criticalOnly'] != true;
+                    await api.updateHook(h);
+                  } else if (v.startsWith('gap')) {
+                    h['minGap'] = int.parse(v.substring(3));
+                    await api.updateHook(h);
+                  } else if (v == 'delete') {
+                    await api.removeHook('${h['id']}');
+                  }
+                  setState(() {});
+                },
+                itemBuilder: (_) => [
+                  PopupMenuItem(value: 'test', child: Text(L('ابعت حدث تجريبي (من غير بيانات حقيقية)', 'Send a test event (no real data)'))),
+                  PopupMenuItem(value: 'critical', child: Text(h['criticalOnly'] == true ? L('ابعت كل الأحداث', 'Send every event') : L('الحرجة بس', 'Critical only'))),
+                  PopupMenuItem(value: 'gap0', child: Text(L('من غير حد للمعدل', 'No rate limit'))),
+                  PopupMenuItem(value: 'gap60', child: Text(L('مرة كل دقيقة بالكتير', 'At most once a minute'))),
+                  PopupMenuItem(value: 'gap600', child: Text(L('مرة كل 10 دقايق بالكتير', 'At most every 10 minutes'))),
+                  PopupMenuItem(value: 'delete', child: Text(L('امسح', 'Delete'), style: TextStyle(color: p.danger))),
+                ],
+              ),
             ]),
           ),
+        if (api.outbox.isNotEmpty) ...[
+          SectionTitle(L('مستني يتبعت (${api.outbox.length})', 'Waiting to send (${api.outbox.length})')),
+          for (final q in [...api.outbox])
+            AppCard(
+              padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
+              child: Row(children: [
+                Expanded(
+                  child: Text('${q['kind']} → ${q['url']} • ${L('محاولات', 'tries')}: ${q['tries']}', textDirection: TextDirection.ltr, style: TextStyle(color: p.text, fontSize: 12.5)),
+                ),
+                IconButton(
+                  tooltip: L('امسحه قبل ما يتبعت', 'Delete before it is sent'),
+                  icon: Icon(Icons.close_rounded, color: p.muted),
+                  onPressed: () {
+                    api.dropQueued(q);
+                    setState(() {});
+                  },
+                ),
+              ]),
+            ),
+        ],
         SectionTitle(L('سجل النشاط', 'Activity log')),
         for (final l in api.log.take(25))
           ListTile(

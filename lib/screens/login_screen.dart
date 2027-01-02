@@ -192,6 +192,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   SizedBox(height: 6),
                   Wrap(spacing: 8, runSpacing: 8, children: [
                     for (final r in widget.storage.routers)
+                      if ((widget.storage.readObject('siteMeta')[r['host']] as Map?)?['archived'] != true)
                       GestureDetector(
                         onLongPress: () async {
                           await widget.storage.removeRouter('${r['host']}');

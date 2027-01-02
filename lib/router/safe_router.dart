@@ -11,14 +11,26 @@ import 'router_adapter.dart';
 class SafeRouter extends RouterAdapter {
   final RouterAdapter inner;
   Future<void> Function()? beforeRisky;
+
+  /// Returns a reason when changes are not allowed right now (change window).
+  String? Function()? gate;
+  void Function(String what, String why)? onRefused;
+  void Function(String what)? onDone;
   SafeRouter(this.inner);
 
   Future<void> _queue = Future.value();
 
-  Future<T> _write<T>(Future<T> Function() f, {bool risky = false}) {
+  Future<T> _write<T>(Future<T> Function() f, {bool risky = false, String what = '', bool? gated}) {
     if (Prefs.readOnly.value) {
-      return Future.error(RouterException(RouterErrorKind.failed,
-          L('وضع القراءة فقط شغال. اقفله من الإعدادات عشان تغيّر حاجة في الراوتر.', 'Read-only mode is on. Turn it off in Settings to change the router.')));
+      final why = L('وضع القراءة فقط شغال. اقفله من الإعدادات عشان تغيّر حاجة في الراوتر.', 'Read-only mode is on. Turn it off in Settings to change the router.');
+      onRefused?.call(what, why);
+      return Future.error(RouterException(RouterErrorKind.failed, why));
+    }
+    // Block/unblock (schedules, parental rules) are never held by the window.
+    final blocked = (gated ?? risky) ? gate?.call() : null;
+    if (blocked != null) {
+      onRefused?.call(what, blocked);
+      return Future.error(RouterException(RouterErrorKind.failed, blocked));
     }
     final c = Completer<T>();
     _queue = _queue.then((_) async {
@@ -28,8 +40,11 @@ class SafeRouter extends RouterAdapter {
             await beforeRisky!();
           } catch (_) {}
         }
-        c.complete(await f());
+        final r = await f();
+        onDone?.call(what);
+        c.complete(r);
       } catch (e, st) {
+        if (e is RouterException) onRefused?.call(what, e.message);
         c.completeError(e, st);
       }
     });
@@ -56,23 +71,23 @@ class SafeRouter extends RouterAdapter {
   @override
   Future<Set<String>> blockedMacs() => inner.blockedMacs();
   @override
-  Future<void> block(String mac) => _write(() => inner.block(mac));
+  Future<void> block(String mac) => _write(() => inner.block(mac), what: 'block $mac');
   @override
-  Future<void> unblock(String mac) => _write(() => inner.unblock(mac));
+  Future<void> unblock(String mac) => _write(() => inner.unblock(mac), what: 'unblock $mac');
 
   @override
   Future<List<WifiRadio>> radios() => inner.radios();
   @override
   Future<void> saveRadio(WifiRadio r, {bool? enabled, int? channel, String? bandwidth, int? txPower}) =>
-      _write(() => inner.saveRadio(r, enabled: enabled, channel: channel, bandwidth: bandwidth, txPower: txPower), risky: true);
+      _write(() => inner.saveRadio(r, enabled: enabled, channel: channel, bandwidth: bandwidth, txPower: txPower), risky: true, what: 'Wi-Fi radio ${r.band} GHz');
   @override
   Future<LanConfig> lanConfig() => inner.lanConfig();
   @override
-  Future<void> saveLanConfig(LanConfig c) => _write(() => inner.saveLanConfig(c), risky: true);
+  Future<void> saveLanConfig(LanConfig c) => _write(() => inner.saveLanConfig(c), risky: true, what: 'LAN/DHCP');
   @override
   Future<List<StaticLease>> leases() => inner.leases();
   @override
-  Future<void> saveLeases(List<StaticLease> l) => _write(() => inner.saveLeases(l), risky: true);
+  Future<void> saveLeases(List<StaticLease> l) => _write(() => inner.saveLeases(l), risky: true, what: 'fixed IPs');
   @override
   Future<List<StationInfo>> stations() => inner.stations();
   @override
@@ -84,15 +99,15 @@ class SafeRouter extends RouterAdapter {
   @override
   Future<List<UrlRule>> urlRules() => inner.urlRules();
   @override
-  Future<void> saveUrlRules(List<UrlRule> rules) => _write(() => inner.saveUrlRules(rules), risky: true);
+  Future<void> saveUrlRules(List<UrlRule> rules) => _write(() => inner.saveUrlRules(rules), risky: true, what: 'URL filter');
   @override
   Future<RestartSchedule> restartSchedule() => inner.restartSchedule();
   @override
-  Future<void> saveRestartSchedule(RestartSchedule r) => _write(() => inner.saveRestartSchedule(r));
+  Future<void> saveRestartSchedule(RestartSchedule r) => _write(() => inner.saveRestartSchedule(r), what: 'timed restart', gated: true);
   @override
   Future<WifiSettings> wifiSettings() => inner.wifiSettings();
   @override
-  Future<void> saveWifiSettings(WifiSettings w) => _write(() => inner.saveWifiSettings(w), risky: true);
+  Future<void> saveWifiSettings(WifiSettings w) => _write(() => inner.saveWifiSettings(w), risky: true, what: 'Wi-Fi settings');
   @override
   Future<UssdReply> sendUssd(String code) => inner.sendUssd(code);
   @override
@@ -100,5 +115,5 @@ class SafeRouter extends RouterAdapter {
   @override
   Future<List<SmsMessage>> smsInbox() => inner.smsInbox();
   @override
-  Future<void> reboot() => _write(() => inner.reboot());
+  Future<void> reboot() => _write(() => inner.reboot(), what: 'reboot', gated: true);
 }

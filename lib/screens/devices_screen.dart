@@ -9,6 +9,7 @@ import '../ui.dart';
 import 'common.dart';
 import 'shell.dart';
 import '../l10n.dart';
+import 'device_extras.dart';
 
 enum _Filter { all, online, blocked, fresh }
 
@@ -476,6 +477,8 @@ class _DeviceSheetState extends State<_DeviceSheet> {
               ),
             ]),
           ),
+          SizedBox(height: 12),
+          DeviceExtrasSection(mac: mac),
           SizedBox(height: 16),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,

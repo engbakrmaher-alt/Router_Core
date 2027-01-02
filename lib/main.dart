@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'l10n.dart';
+import 'platform_bits.dart';
 import 'prefs.dart';
 import 'screens/lock_screen.dart';
 import 'screens/login_screen.dart';
@@ -17,6 +18,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final storage = await AppStorage.open();
   Prefs.load(storage);
+  applySecureScreen(Prefs.secureScreen);
   runApp(RouterCoreApp(storage: storage));
 }
 
@@ -30,6 +32,7 @@ ThemeData buildTheme(Palette p, Brightness b, [String font = 'Tajawal']) {
   );
   final base = ThemeData(useMaterial3: true, colorScheme: scheme, fontFamily: 'Tajawal', brightness: b);
   return base.copyWith(
+    visualDensity: Prefs.compact.value ? VisualDensity.compact : VisualDensity.standard,
     extensions: [p],
     scaffoldBackgroundColor: p.bg,
     textTheme: base.textTheme.apply(bodyColor: p.text, displayColor: p.text, fontFamily: 'Tajawal'),
@@ -101,7 +104,7 @@ class RouterCoreApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([Prefs.themeMode, Prefs.themeId, appLang, Prefs.reduceMotion]),
+      listenable: Listenable.merge([Prefs.themeMode, Prefs.themeId, appLang, Prefs.reduceMotion, Prefs.compact]),
       builder: (context, _) {
         final spec = kThemes[Prefs.themeId.value] ?? kThemes['forest']!;
         return MaterialApp(

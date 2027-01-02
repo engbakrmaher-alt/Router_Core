@@ -18,6 +18,7 @@ import 'router/safe_router.dart';
 import 'services/router_backup.dart';
 import 'package:crypto/crypto.dart';
 import 'dart:convert';
+import 'extras.dart';
 
 /// One family member / group of devices with its own schedules.
 class Profile {
@@ -170,7 +171,15 @@ class AppState extends ChangeNotifier {
     remote = TelegramRemote(this);
     Schedule.holidays = holidays;
     final r = router;
-    if (r is SafeRouter) r.beforeRisky = () => takeSnapshot(L('قبل تغيير', 'Before a change'));
+    if (r is SafeRouter) {
+      r.beforeRisky = () async {
+        await takeSnapshot(L('قبل تغيير', 'Before a change'));
+        try {
+          await Extras.ensureBaseline(this);
+        } catch (_) {}
+      };
+    }
+    Extras.attach(this);
   }
 
   late final api = ApiServer(this);
@@ -280,6 +289,9 @@ class AppState extends ChangeNotifier {
     if (!_disposed) notifyListeners();
   }
 
+  /// Lets helpers outside this class ask the screens to redraw.
+  void poke() => _notify();
+
   Future<void> _loadMyIps() async {
     try {
       final ifaces = await NetworkInterface.list(type: InternetAddressType.IPv4);
@@ -359,6 +371,9 @@ class AppState extends ChangeNotifier {
     } finally {
       _refreshing = false;
       loading = false;
+      try {
+        Extras.tick(this);
+      } catch (_) {}
       _notify();
     }
   }
@@ -723,12 +738,18 @@ class AppState extends ChangeNotifier {
     _prune();
     _anomaly();
     unawaited(_watchConfig());
-    history.record(
-      online: online.map((d) => d.mac).toSet(),
-      signalLevel: status?.signalLevel ?? signal?.level,
-      rsrp: signal?.rsrp,
-      usedTodayBytes: usedToday,
-    );
+    if (!Extras.collectionPaused(this)) {
+      final sig = Extras.collectSignal(this);
+      history.record(
+        online: online.map((d) => d.mac).toSet(),
+        signalLevel: sig ? status?.signalLevel ?? signal?.level : null,
+        rsrp: sig ? signal?.rsrp : null,
+        usedTodayBytes: usedToday,
+      );
+    }
+    try {
+      Extras.afterRefresh(this);
+    } catch (_) {}
     _usageAlerts();
     WidgetSync.push(
       storage: storage,
@@ -930,6 +951,8 @@ class AppState extends ChangeNotifier {
   /// are merged into one.
   void push(String type, String title, String body) {
     if (!notifyOn(type)) return;
+    final short = Extras.siteShort(this);
+    if (short.isNotEmpty) title = '[$short] $title';
     final n = storage.readObject('notifCfg');
     final now = DateTime.now();
     final snooze = (n['snooze'] as num?)?.toInt() ?? 0;
@@ -944,7 +967,9 @@ class AppState extends ChangeNotifier {
     }
     _grouped[type] = 1;
     _lastPush[type] = now;
-    Notifier.show(title, body, channel: type == 'usage' || type == 'anomaly' ? 'usage' : 'alerts');
+    Notifier.show(title, body,
+        channel: critical ? 'critical' : (type == 'usage' || type == 'anomaly' ? 'usage' : 'alerts'),
+        cfg: storage.readObject('notifCfg'));
   }
 
   (int, int)? get quietHours {

@@ -16,6 +16,8 @@ class Prefs {
   static final readOnly = ValueNotifier<bool>(false);
   static final highContrast = ValueNotifier<bool>(false);
   static final reduceMotion = ValueNotifier<bool>(false);
+  static final compact = ValueNotifier<bool>(false);
+  static bool secureScreen = false;
   static bool lowData = false;
   static bool binaryUnits = false; // GiB instead of GB
   static bool westernDigits = true;
@@ -45,6 +47,8 @@ class Prefs {
     readOnly.value = m['readOnly'] == true;
     highContrast.value = m['contrast'] == true;
     reduceMotion.value = m['motion'] == true;
+    compact.value = m['compact'] == true;
+    secureScreen = m['secure'] == true;
     lowData = m['lowData'] == true;
     binaryUnits = m['gib'] == true;
     westernDigits = m['digits'] != 'arabic';
@@ -74,6 +78,8 @@ class Prefs {
         'readOnly': readOnly.value,
         'contrast': highContrast.value,
         'motion': reduceMotion.value,
+        'compact': compact.value,
+        'secure': secureScreen,
         'lowData': lowData,
         'gib': binaryUnits,
         'digits': westernDigits ? 'western' : 'arabic',
