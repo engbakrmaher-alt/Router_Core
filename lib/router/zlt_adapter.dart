@@ -60,6 +60,13 @@ class ZltAdapter extends RouterAdapter {
   static void logForTest(Map<String, dynamic> reply) =>
       _log(0, 'TEST', jsonEncode({for (final e in reply.entries) if (_safeFields.contains(e.key)) e.key: e.value}));
 
+  /// For other adapters: adds one already-safe line to [diagnostics].
+  static void logLine(String line) {
+    final t = DateTime.now();
+    diagnostics.add('${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}:${t.second.toString().padLeft(2, '0')}  $line');
+    if (diagnostics.length > 40) diagnostics.removeAt(0);
+  }
+
   static void _log(int cmd, String method, Object detail) {
     final t = DateTime.now();
     final stamp = '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}:${t.second.toString().padLeft(2, '0')}';

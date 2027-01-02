@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../router/router_adapter.dart';
 import '../router/zlt_adapter.dart';
+import '../router/zte_adapter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../l10n.dart';
@@ -86,8 +87,10 @@ class _LoginScreenState extends State<LoginScreen> {
       _busy = true;
       _error = null;
     });
-    final router = ZltAdapter(host: host);
+    RouterAdapter router = ZltAdapter(host: host);
     try {
+      // Fiber routers from WE (ZTE F679L and similar) speak a different language.
+      if (await ZteAdapter.probe(host)) router = ZteAdapter(host: host);
       // Make sure this is the same router as last time before sending the password.
       final saved = '${widget.storage.readObject('fingerprints')['fp@$host'] ?? ''}';
       if (saved.isNotEmpty && !auto) {

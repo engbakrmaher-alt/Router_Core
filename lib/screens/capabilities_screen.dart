@@ -107,7 +107,7 @@ class _CapabilitiesScreenState extends State<CapabilitiesScreen> {
             child: Column(children: [
               kv(L('الموديل', 'Model'), s.router.modelName),
               kv(L('السوفتوير', 'Firmware'), fw.isEmpty ? '-' : fw),
-              kv(L('وضع التشغيل', 'Operating mode'), s.router.supports(Feature.signal) ? L('راوتر بشريحة 4G (Router)', '4G SIM router (Router mode)') : 'Router'),
+              kv(L('وضع التشغيل', 'Operating mode'), s.router.modelName.startsWith('ZTE') ? L('راوتر فايبر GPON (Router)', 'Fiber GPON router (Router mode)') : s.router.supports(Feature.signal) ? L('راوتر بشريحة 4G (Router)', '4G SIM router (Router mode)') : 'Router'),
               kv(L('التحكم', 'Control'), L('محلي بالكامل من جوه الشبكة، من غير سحابة', 'Fully local from inside the network, no cloud')),
               kv(L('مستوى الدعم', 'Support level'), testedHere ? L('مجرّب على النسخة دي', 'Tested on this version') : L('تجريبي: النسخة دي ما اتجربتش', 'Experimental: this version is untested'),
                   c: testedHere ? p.primary : p.warning),
@@ -123,7 +123,8 @@ class _CapabilitiesScreenState extends State<CapabilitiesScreen> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               kv(L('عنوان الراوتر اللي التطبيق بيستخدمه', 'Router address the app uses'), host),
               kv(L('نوع العنوان', 'Address type'), isIp ? L('رقمي', 'Numeric IP') : L('اسم (hostname)', 'Host name')),
-              kv(L('العنوان الافتراضي للموديل', 'Model\'s default address'), '192.168.0.1', c: host == '192.168.0.1' ? p.primary : p.warning),
+              kv(L('العنوان الافتراضي للموديل', 'Model\'s default address'), s.router.modelName.startsWith('ZTE') ? '192.168.1.1' : '192.168.0.1',
+                  c: host == (s.router.modelName.startsWith('ZTE') ? '192.168.1.1' : '192.168.0.1') ? p.primary : p.warning),
               kv(L('الوصول للراوتر', 'Reaching the router'), s.error == null ? L('شغال', 'Working') : L('مش واصل', 'Not reachable'), c: s.error == null ? p.primary : p.danger),
               const SizedBox(height: 6),
               Text(L('كروت الشبكة في الجهاز ده:', 'Network adapters on this device:'), style: TextStyle(color: p.muted, fontSize: 12.5)),
