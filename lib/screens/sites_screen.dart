@@ -137,6 +137,24 @@ class _SitesScreenState extends State<SitesScreen> {
                 ),
             ]),
           ),
+          if ((_rules?.length ?? 0) != (_rules ?? []).map((r) => '${_norm(r.url)}|${r.ipVersion}').toSet().length)
+            AppCard(
+              color: p.warning.withValues(alpha: 0.08),
+              child: Row(children: [
+                Icon(Icons.content_copy_rounded, color: p.warning),
+                const SizedBox(width: 10),
+                Expanded(child: Text(L('في قواعد مكررة بتاخد أماكن من الـ 32.', 'Some rules are duplicated and use up the 32 slots.'), style: TextStyle(color: p.text))),
+                TextButton(
+                  onPressed: _saving
+                      ? null
+                      : () {
+                          final seen = <String>{};
+                          _save([for (final r in _rules!) if (seen.add('${_norm(r.url)}|${r.ipVersion}')) r], L('اتشالت القواعد المكررة', 'Duplicates removed'));
+                        },
+                  child: Text(L('شيل المكرر', 'Remove duplicates')),
+                ),
+              ]),
+            ),
           SectionTitle(trf('المحجوب دلوقتي ({0})', [sites.length]),
               trailing: Text(trf('{0} / 32 قاعدة', [used]), style: TextStyle(color: used > 28 ? p.danger : p.muted, fontSize: 12))),
           if (sites.isEmpty) AppCard(child: Text(tr('مفيش مواقع محجوبة'), style: TextStyle(color: p.muted))),

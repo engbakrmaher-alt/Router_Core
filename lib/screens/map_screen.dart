@@ -9,8 +9,15 @@ import 'shell.dart';
 import '../l10n.dart';
 
 /// Router in the middle, every device around it, coloured by state.
-class MapScreen extends StatelessWidget {
+class MapScreen extends StatefulWidget {
   const MapScreen({super.key});
+
+  @override
+  State<MapScreen> createState() => _MapScreenState();
+}
+
+class _MapScreenState extends State<MapScreen> {
+  bool _list = false;
 
   @override
   Widget build(BuildContext context) {
@@ -25,9 +32,15 @@ class MapScreen extends StatelessWidget {
     return TabPage(
       title: tr('خريطة الشبكة'),
       onRefresh: () => s.refresh(),
-      actions: [EventsButton()],
+      actions: [
+        IconButton(tooltip: _list ? L('خريطة', 'Map') : L('قايمة', 'List'), icon: Icon(_list ? Icons.hub_rounded : Icons.list_rounded), onPressed: () => setState(() => _list = !_list)),
+        EventsButton(),
+      ],
       children: [
         PageHeading(tr('خريطة'), tr('الراوتر في النص وكل جهاز متصل حواليه. دوس على أي جهاز تتحكم فيه.'), highlight: tr('الشبكة')),
+        if (_list)
+          for (final d in s.devices) DeviceTile(mac: d.mac, device: d)
+        else
         AppCard(
           padding: EdgeInsets.all(8),
           child: LayoutBuilder(builder: (context, c) {

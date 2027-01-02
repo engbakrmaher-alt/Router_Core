@@ -12,6 +12,7 @@ import '../services/updater.dart';
 import '../ui.dart';
 import 'common.dart';
 import '../services/router_backup.dart';
+import '../state.dart';
 import 'diagnostics_screen.dart';
 import 'home_layout_screen.dart';
 import 'lock_screen.dart';
@@ -520,6 +521,219 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ForwardChevron(color: p.muted),
           ]),
         ),
+        SectionTitle(L('أمان وخصوصية متقدم', 'Advanced privacy & safety')),
+        AppCard(
+          child: Column(children: [
+            _switchRow(context, Icons.visibility_rounded, L('وضع القراءة فقط', 'Read-only mode'),
+                L('التطبيق يعرض بس ومش هيغيّر أي حاجة في الراوتر', 'The app only shows data and never changes the router'), Prefs.readOnly.value, (v) {
+              Prefs.readOnly.value = v;
+              Prefs.save();
+              setState(() {});
+            }),
+            Divider(color: p.border),
+            Row(children: [
+              IconTile(Icons.timer_outlined, color: p.primary),
+              const SizedBox(width: 12),
+              Expanded(child: Text(L('قفل تلقائي بعد عدم استخدام', 'Auto-lock after idle'), style: TextStyle(fontWeight: FontWeight.w800, color: p.text))),
+              DropdownButton<int>(
+                value: [1, 2, 5, 15, 0].contains(Prefs.idleLockMinutes) ? Prefs.idleLockMinutes : 2,
+                items: [for (final m in const [1, 2, 5, 15, 0]) DropdownMenuItem(value: m, child: Text(m == 0 ? L('أبداً', 'Never') : L('$m د', '$m min')))],
+                onChanged: (v) {
+                  Prefs.idleLockMinutes = v ?? 2;
+                  Prefs.save();
+                  setState(() {});
+                },
+              ),
+            ]),
+            Row(children: [
+              IconTile(Icons.auto_delete_outlined, color: p.primary),
+              const SizedBox(width: 12),
+              Expanded(child: Text(L('مدة الاحتفاظ بالسجلات', 'Keep logs for'), style: TextStyle(fontWeight: FontWeight.w800, color: p.text))),
+              DropdownButton<int>(
+                value: [7, 30, 90, 365].contains(Prefs.retentionDays) ? Prefs.retentionDays : 30,
+                items: [for (final d in const [7, 30, 90, 365]) DropdownMenuItem(value: d, child: Text(L('$d يوم', '$d days')))],
+                onChanged: (v) {
+                  Prefs.retentionDays = v ?? 30;
+                  Prefs.save();
+                  setState(() {});
+                },
+              ),
+            ]),
+            Divider(color: p.border),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                onPressed: () async {
+                  final ok = await confirmDialog(context, L('امسح كل البيانات؟', 'Delete all data?'),
+                      L('هيتمسح كل حاجة محفوظة على الجهاز ده: الباسوردات والأسامي والملفات والسجلات والإعدادات. مش هينفع ترجّعها إلا من نسخة احتياطية.',
+                          'Everything saved on this device is deleted: passwords, names, profiles, logs and settings. Only a backup can bring it back.'),
+                      ok: L('امسح', 'Delete'), danger: true);
+                  if (ok != true || !context.mounted) return;
+                  s.stop();
+                  await s.storage.wipeAll();
+                  if (!context.mounted) return;
+                  Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => LoginScreen(storage: s.storage, autoLogin: false)), (_) => false);
+                },
+                icon: Icon(Icons.delete_forever_rounded, color: p.danger),
+                label: Text(L('امسح كل بيانات التطبيق من الجهاز ده', 'Delete all app data from this device'), style: TextStyle(color: p.danger)),
+              ),
+            ),
+          ]),
+        ),
+        SectionTitle(L('العرض والبيانات', 'Display & data')),
+        AppCard(
+          child: Column(children: [
+            _switchRow(context, Icons.data_saver_on_rounded, L('وضع توفير البيانات', 'Data saver'),
+                L('تحديث أبطأ على خطوط محدودة أو بطارية ضعيفة', 'Slower refresh on limited connections or low battery'), Prefs.lowData, (v) {
+              Prefs.lowData = v;
+              Prefs.save();
+              s.applyDataMode();
+              setState(() {});
+            }),
+            _switchRow(context, Icons.animation_rounded, L('تقليل الحركة', 'Reduce motion'), L('من غير أنيميشن', 'No animations'), Prefs.reduceMotion.value, (v) {
+              Prefs.reduceMotion.value = v;
+              Prefs.save();
+              setState(() {});
+            }),
+            _switchRow(context, Icons.straighten_rounded, L('وحدات ثنائية (GiB)', 'Binary units (GiB)'), L('1 جيجا = 1024 ميجا بدل 1000', '1 GB = 1024 MB instead of 1000'), Prefs.binaryUnits, (v) {
+              Prefs.binaryUnits = v;
+              Prefs.save();
+              rebuildAll(context);
+              setState(() {});
+            }),
+            if (!isEnglish)
+              _switchRow(context, Icons.pin_rounded, 'أرقام عربية (١٢٣)', 'بدل 123 في الأرقام والأحجام', !Prefs.westernDigits, (v) {
+                Prefs.westernDigits = !v;
+                Prefs.save();
+                rebuildAll(context);
+                setState(() {});
+              }),
+            Row(children: [
+              IconTile(Icons.date_range_rounded, color: p.primary),
+              const SizedBox(width: 12),
+              Expanded(child: Text(L('أول يوم في الأسبوع', 'First day of week'), style: TextStyle(fontWeight: FontWeight.w800, color: p.text))),
+              DropdownButton<int>(
+                value: Prefs.weekStart,
+                items: [
+                  DropdownMenuItem(value: 6, child: Text(L('السبت', 'Saturday'))),
+                  DropdownMenuItem(value: 7, child: Text(L('الحد', 'Sunday'))),
+                  DropdownMenuItem(value: 1, child: Text(L('الاتنين', 'Monday'))),
+                ],
+                onChanged: (v) {
+                  Prefs.weekStart = v ?? 6;
+                  Prefs.save();
+                  setState(() {});
+                },
+              ),
+            ]),
+          ]),
+        ),
+        SectionTitle(L('هدوء التنبيهات', 'Quiet alerts')),
+        AppCard(
+          child: Column(children: [
+            Row(children: [
+              IconTile(Icons.bedtime_rounded, color: p.primary),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(L('ساعات الهدوء', 'Quiet hours'), style: TextStyle(fontWeight: FontWeight.w800, color: p.text)),
+                  Text(s.quietHours == null ? L('مقفولة. التنبيهات المهمة جداً بتيجي دايماً.', 'Off. Critical alerts always come.') : '${fmtMinutes(s.quietHours!.$1)} ← ${fmtMinutes(s.quietHours!.$2)}',
+                      style: TextStyle(color: p.muted, fontSize: 12.5)),
+                ]),
+              ),
+              TextButton(
+                onPressed: () async {
+                  final a = await showTimePicker(context: context, initialTime: const TimeOfDay(hour: 23, minute: 0), helpText: L('من', 'From'));
+                  if (a == null || !context.mounted) return;
+                  final b = await showTimePicker(context: context, initialTime: const TimeOfDay(hour: 7, minute: 0), helpText: L('لحد', 'To'));
+                  if (b == null) return;
+                  await s.setQuietHours((a.hour * 60 + a.minute, b.hour * 60 + b.minute));
+                },
+                child: Text(L('حدد', 'Set')),
+              ),
+              if (s.quietHours != null) IconButton(onPressed: () => s.setQuietHours(null), icon: const Icon(Icons.close_rounded)),
+            ]),
+            Wrap(spacing: 8, children: [
+              for (final h in const [1, 3, 8])
+                ActionChip(
+                  avatar: const Icon(Icons.notifications_paused_rounded, size: 17),
+                  label: Text(L('أجّل التنبيهات $h س', 'Snooze ${h}h')),
+                  onPressed: () async {
+                    await s.snoozeAlerts(Duration(hours: h));
+                    if (context.mounted) snack(context, L('التنبيهات متأجلة $h ساعة', 'Alerts snoozed for $h h'));
+                  },
+                ),
+            ]),
+          ]),
+        ),
+        SectionTitle(L('نسخ تلقائية قبل التغييرات', 'Automatic snapshots')),
+        AppCard(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(L('التطبيق بياخد نسخة من إعدادات الراوتر قبل أي تغيير مهم. تقدر ترجع لأي واحدة.', 'The app snapshots router settings before every important change. You can go back to any of them.'),
+                style: TextStyle(color: p.muted, fontSize: 12.5)),
+            if (s.snapshots.isEmpty) Padding(padding: const EdgeInsets.all(8), child: Text(L('لسه مفيش نسخ', 'No snapshots yet'), style: TextStyle(color: p.muted))),
+            for (final (i, sn) in s.snapshots.indexed)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(s.snapshotValid(sn) ? Icons.verified_rounded : Icons.error_outline_rounded, color: s.snapshotValid(sn) ? p.success : p.danger),
+                title: Text('${sn['reason']}  •  ${fmtAgo(DateTime.fromMillisecondsSinceEpoch((sn['at'] as num).toInt()))}', style: TextStyle(color: p.text, fontSize: 14)),
+                subtitle: i + 1 < s.snapshots.length
+                    ? Text(L('اختلاف عن اللي قبلها: ', 'Differs from previous: ') +
+                        (AppState.diff(Map<String, dynamic>.from(sn['data'] as Map), Map<String, dynamic>.from(s.snapshots[i + 1]['data'] as Map)).join('، ').ifEmpty(L('مفيش', 'none'))),
+                        style: TextStyle(color: p.muted, fontSize: 12))
+                    : null,
+                trailing: TextButton(
+                  onPressed: !s.snapshotValid(sn)
+                      ? null
+                      : () async {
+                          final ok = await confirmDialog(context, L('ترجع النسخة دي؟', 'Restore this snapshot?'),
+                              L('هترجّع المواقع المحجوبة والعناوين الثابتة والريستارت والمحظورين زي ما كانوا. الواي فاي مش هيتغير.', 'Blocked sites, fixed IPs, restart and blocked devices go back as they were. Wi-Fi is left as is.'));
+                          if (ok != true) return;
+                          try {
+                            await RouterBackup.restore(s, Map<String, dynamic>.from(sn['data'] as Map), {'urls', 'leases', 'restart', 'blocked'});
+                            if (context.mounted) snack(context, L('اترجعت', 'Restored'));
+                          } catch (e) {
+                            if (context.mounted) snack(context, '$e', error: true);
+                          }
+                        },
+                  child: Text(L('رجّع', 'Restore')),
+                ),
+              ),
+          ]),
+        ),
+        SectionTitle(L('الإصدارات', 'Versions')),
+        AppCard(
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const VersionsScreen())),
+          child: Row(children: [
+            IconTile(Icons.history_edu_rounded, color: p.primary),
+            const SizedBox(width: 12),
+            Expanded(child: Text(L('سجل التغييرات والرجوع لنسخة قديمة', 'Changelog & older versions'), style: TextStyle(fontWeight: FontWeight.w800, color: p.text))),
+            ForwardChevron(color: p.muted),
+          ]),
+        ),
+        AppCard(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(L('رأيك بيفرق', 'Your opinion matters'), style: TextStyle(fontWeight: FontWeight.w800, color: p.text)),
+            const SizedBox(height: 6),
+            Wrap(spacing: 8, runSpacing: 6, children: [
+              ActionChip(
+                avatar: const Icon(Icons.how_to_vote_rounded, size: 17),
+                label: Text(L('صوّت على ميزات جاية', 'Vote on upcoming features')),
+                onPressed: () => launchUrl(Uri.parse('https://github.com/${Updater.repo}/issues?q=is%3Aissue+label%3Aidea+sort%3Areactions-%2B1-desc'), mode: LaunchMode.externalApplication),
+              ),
+              ActionChip(
+                avatar: const Icon(Icons.quiz_rounded, size: 17),
+                label: Text(L('استبيان قصير (3 أسئلة)', 'Short survey (3 questions)')),
+                onPressed: () => launchUrl(
+                    Uri.parse('https://github.com/${Updater.repo}/issues/new').replace(queryParameters: {
+                      'title': 'Survey',
+                      'body': '1) ${L('أكتر ميزة بتستخدمها؟', 'Feature you use most?')}\n\n2) ${L('أكتر حاجة مضايقاك؟', 'What annoys you most?')}\n\n3) ${L('عايز إيه بعد كده؟', 'What do you want next?')}\n',
+                    }),
+                    mode: LaunchMode.externalApplication),
+              ),
+            ]),
+          ]),
+        ),
         SectionTitle(tr('الراوتر')),
         AppCard(
           onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => DiagnosticsScreen())),
@@ -551,6 +765,66 @@ class _SettingsScreenState extends State<SettingsScreen> {
           child: Text('Router Core • ${s.router.modelName} • ${s.storage.host}',
               textAlign: TextAlign.center, style: TextStyle(color: p.muted, fontSize: 12)),
         ),
+      ]),
+    );
+  }
+}
+
+
+extension _IfEmpty on String {
+  String ifEmpty(String v) => isEmpty ? v : this;
+}
+
+class VersionsScreen extends StatefulWidget {
+  const VersionsScreen({super.key});
+  @override
+  State<VersionsScreen> createState() => _VersionsScreenState();
+}
+
+class _VersionsScreenState extends State<VersionsScreen> {
+  List<ReleaseInfo>? _list;
+  String? _err;
+
+  @override
+  void initState() {
+    super.initState();
+    Updater.releases().then((v) => mounted ? setState(() => _list = v) : null).catchError((Object e) {
+      if (mounted) setState(() => _err = '$e');
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    return SubPage(
+      title: L('الإصدارات', 'Versions'),
+      body: ListView(padding: const EdgeInsets.only(top: 12, bottom: 30), children: [
+        if (_err != null) ErrorBox(_err!),
+        if (_list == null && _err == null) const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator())),
+        for (final r in _list ?? <ReleaseInfo>[])
+          AppCard(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Text(r.tag, style: TextStyle(fontWeight: FontWeight.w800, color: p.text)),
+                const SizedBox(width: 8),
+                if ('${Updater.versionName}.${Updater.currentBuild}' == r.tag.replaceFirst('v', '')) Pill(L('نسختك', 'Yours'), p.success),
+                if (r.pre) Pill('Beta', p.warning),
+                const Spacer(),
+                Text(r.date == null ? '' : r.date!.toString().split(' ').first, style: TextStyle(color: p.muted, fontSize: 12)),
+              ]),
+              const SizedBox(height: 6),
+              Text(r.notes.trim(), maxLines: 10, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.muted, fontSize: 12.5, height: 1.5)),
+              if (r.download != null)
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: TextButton.icon(
+                    onPressed: () => launchUrl(Uri.parse(r.download!), mode: LaunchMode.externalApplication),
+                    icon: const Icon(Icons.download_rounded, size: 18),
+                    label: Text(L('نزّل النسخة دي', 'Download this version')),
+                  ),
+                ),
+            ]),
+          ),
       ]),
     );
   }

@@ -8,7 +8,7 @@ permissions:
   contents: write   # needed to publish the release
 
 env:
-  APP_VERSION: '0.7'
+  APP_VERSION: '0.8'
 
 jobs:
   android:

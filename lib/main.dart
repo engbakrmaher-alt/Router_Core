@@ -6,6 +6,7 @@ import 'l10n.dart';
 import 'prefs.dart';
 import 'screens/lock_screen.dart';
 import 'screens/login_screen.dart';
+import 'screens/wizard_screen.dart';
 import 'storage.dart';
 import 'ui.dart';
 
@@ -100,7 +101,7 @@ class RouterCoreApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([Prefs.themeMode, Prefs.themeId, appLang]),
+      listenable: Listenable.merge([Prefs.themeMode, Prefs.themeId, appLang, Prefs.reduceMotion]),
       builder: (context, _) {
         final spec = kThemes[Prefs.themeId.value] ?? kThemes['forest']!;
         return MaterialApp(
@@ -116,7 +117,11 @@ class RouterCoreApp extends StatelessWidget {
           themeMode: Prefs.themeMode.value,
           theme: buildTheme(spec.light, Brightness.light),
           darkTheme: buildTheme(spec.dark, Brightness.dark),
-          home: LockGate(child: LoginScreen(storage: storage)),
+          themeAnimationDuration: Prefs.reduceMotion.value ? Duration.zero : const Duration(milliseconds: 200),
+          builder: (context, child) => Prefs.reduceMotion.value
+              ? MediaQuery(data: MediaQuery.of(context).copyWith(disableAnimations: true), child: child!)
+              : child!,
+          home: LockGate(child: Prefs.onboarded ? LoginScreen(storage: storage) : SetupWizard(storage: storage)),
         );
       },
     );

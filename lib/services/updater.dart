@@ -28,7 +28,39 @@ class AppUpdate {
   String get downloadUrl => (Platform.isWindows ? windowsUrl : apkUrl) ?? pageUrl;
 }
 
+class ReleaseInfo {
+  final String tag;
+  final String notes;
+  final DateTime? date;
+  final bool pre;
+  final String? apk;
+  final String? windows;
+  final String page;
+  ReleaseInfo(this.tag, this.notes, this.date, this.pre, this.apk, this.windows, this.page);
+  String? get download => Platform.isWindows ? windows : apk;
+}
+
 class Updater {
+  /// All recent releases (newest first), for the changelog and going back
+  /// to an older version.
+  static Future<List<ReleaseInfo>> releases() async {
+    final res = await http.get(Uri.parse('https://api.github.com/repos/$repo/releases?per_page=15'),
+        headers: {'Accept': 'application/vnd.github+json'}).timeout(const Duration(seconds: 12));
+    if (res.statusCode != 200) throw 'GitHub ${res.statusCode}';
+    return [
+      for (final j in jsonDecode(res.body) as List)
+        ReleaseInfo(
+          '${j['tag_name']}',
+          '${j['body'] ?? ''}',
+          DateTime.tryParse('${j['published_at'] ?? ''}'),
+          j['prerelease'] == true,
+          [for (final a in (j['assets'] as List? ?? const [])) if ('${a['name']}'.toLowerCase().endsWith('.apk')) '${a['browser_download_url']}'].firstOrNull,
+          [for (final a in (j['assets'] as List? ?? const [])) if ('${a['name']}'.toLowerCase().contains('windows')) '${a['browser_download_url']}'].firstOrNull,
+          '${j['html_url']}',
+        )
+    ];
+  }
+
   static const repo = 'engbakrmaher-alt/Router_Core';
   static const currentBuild = int.fromEnvironment('APP_BUILD', defaultValue: 0);
   static const versionName = String.fromEnvironment('APP_VERSION', defaultValue: '0.4');

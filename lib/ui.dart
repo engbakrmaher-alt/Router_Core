@@ -121,6 +121,34 @@ final Map<String, ThemeSpec> kThemes = {
   'sand': _spec(tr('ذهبي'), 'Gold', Color(0xFF3B2F1C), Color(0xFF8A6A2C), Color(0xFFE0B04F), Color(0xFFF7F2E8)),
   'coral': _spec(tr('مرجاني'), 'Coral', Color(0xFF5A2025), Color(0xFFB2473F), Color(0xFFF2846E), Color(0xFFF8F1EF)),
   'teal': _spec(tr('فيروزي'), 'Teal', Color(0xFF0F4545), Color(0xFF1C7A72), Color(0xFF3CCFB6), Color(0xFFEFF6F4)),
+  'contrast': ThemeSpec(
+    'تباين عالي',
+    'High contrast',
+    const Palette(
+      bg: Colors.white, header: Colors.black, onHeader: Colors.white, card: Colors.white, border: Colors.black,
+      text: Colors.black, muted: Color(0xFF333333), accent: Color(0xFF0050D0), accentSoft: Color(0xFFDCE8FF),
+      primary: Colors.black, danger: Color(0xFFB00020), warning: Color(0xFF8A4B00), success: Color(0xFF005A2B),
+    ),
+    const Palette(
+      bg: Colors.black, header: Colors.black, onHeader: Colors.white, card: Color(0xFF0A0A0A), border: Colors.white,
+      text: Colors.white, muted: Color(0xFFE0E0E0), accent: Color(0xFFFFE000), accentSoft: Color(0xFF2A2600),
+      primary: Color(0xFFFFE000), danger: Color(0xFFFF6B6B), warning: Color(0xFFFFB84D), success: Color(0xFF7CFF9B),
+    ),
+  ),
+  'colorblind': ThemeSpec(
+    'لعمى الألوان',
+    'Colour-blind safe',
+    const Palette(
+      bg: Color(0xFFF3F4F7), header: Color(0xFF1B3A6B), onHeader: Colors.white, card: Colors.white, border: Color(0xFFDADDE5),
+      text: Color(0xFF1A1D24), muted: Color(0xFF666B75), accent: Color(0xFF3D8BFF), accentSoft: Color(0xFFE1ECFF),
+      primary: Color(0xFF1F5FBF), danger: Color(0xFFE07000), warning: Color(0xFFB58900), success: Color(0xFF1F77B4),
+    ),
+    const Palette(
+      bg: Color(0xFF0C1018), header: Color(0xFF101A2E), onHeader: Color(0xFFEDF1F7), card: Color(0xFF151B26), border: Color(0xFF263042),
+      text: Color(0xFFE8ECF3), muted: Color(0xFF9AA3B2), accent: Color(0xFF5DA0FF), accentSoft: Color(0xFF1A2740),
+      primary: Color(0xFF7DB3FF), danger: Color(0xFFFF9D3B), warning: Color(0xFFE6C34A), success: Color(0xFF5DA0FF),
+    ),
+  ),
   'graphite': _spec(tr('جرافيت'), 'Graphite', Color(0xFF23272B), Color(0xFF3E4650), Color(0xFF8FA3B8), Color(0xFFF2F3F4)),
 };
 
@@ -404,22 +432,28 @@ class SubPage extends StatelessWidget {
   }
 }
 
+/// GB (1000) by default; GiB (1024) when the user picks binary units.
+bool kBinaryUnits = false;
+
 String fmtBytes(double bytes) {
-  if (bytes < 1024) return trf('{0} بايت', [bytes.toStringAsFixed(0)]);
-  final units = [tr('ك.ب'), tr('م.ب'), tr('ج.ب'), tr('ت.ب')];
-  var v = bytes / 1024;
+  final base = kBinaryUnits ? 1024.0 : 1000.0;
+  if (bytes < base) return digits(trf('{0} بايت', [bytes.toStringAsFixed(0)]));
+  final units = kBinaryUnits
+      ? ['KiB', 'MiB', 'GiB', 'TiB']
+      : [tr('ك.ب'), tr('م.ب'), tr('ج.ب'), tr('ت.ب')];
+  var v = bytes / base;
   var i = 0;
-  while (v >= 1024 && i < units.length - 1) {
-    v /= 1024;
+  while (v >= base && i < units.length - 1) {
+    v /= base;
     i++;
   }
-  return '${v.toStringAsFixed(v < 10 ? 2 : 1)} ${units[i]}';
+  return digits('${v.toStringAsFixed(v < 10 ? 2 : 1)} ${units[i]}');
 }
 
 String fmtRate(double bitsPerSecond) {
-  if (bitsPerSecond >= 1e6) return '${(bitsPerSecond / 1e6).toStringAsFixed(1)} Mbps';
-  if (bitsPerSecond >= 1e3) return '${(bitsPerSecond / 1e3).toStringAsFixed(0)} Kbps';
-  return '${bitsPerSecond.toStringAsFixed(0)} bps';
+  if (bitsPerSecond >= 1e6) return digits('${(bitsPerSecond / 1e6).toStringAsFixed(1)} Mbps');
+  if (bitsPerSecond >= 1e3) return digits('${(bitsPerSecond / 1e3).toStringAsFixed(0)} Kbps');
+  return digits('${bitsPerSecond.toStringAsFixed(0)} bps');
 }
 
 /// Kept so older screens compile; the new design has a plain background.

@@ -124,7 +124,13 @@ class AppStorage {
   Future<void> setRaw(String key, String v) => _prefs.setString(key, v);
 
   // ---- backup (no passwords: those live only in secure storage)
-  static const _backupSkip = {'history', 'events', 'usage', 'dayBase', 'schedBlocked', 'usageAlert', 'telegram', 'pauses'};
+  /// Removes every saved setting, list and password from this device.
+  Future<void> wipeAll() async {
+    await _prefs.clear();
+    await _secure.deleteAll();
+  }
+
+  static const _backupSkip = {'snapshots', 'wanLog', 'apiLog', 'history', 'events', 'usage', 'dayBase', 'schedBlocked', 'usageAlert', 'telegram', 'pauses'};
 
   Map<String, dynamic> exportAll() => {
         'app': 'Router Core',

@@ -203,6 +203,9 @@ class _NetworkScreenState extends State<NetworkScreen> {
         ]),
         const SizedBox(height: 10),
         Text(L('قوة الإرسال: ${r.txPower}%', 'Transmit power: ${r.txPower}%'), style: TextStyle(color: p.muted, fontSize: 12.5)),
+        if (r.raw['dfsSwitch'] != null)
+          Text(L('DFS (قنوات الرادار في 5GHz): ${'${r.raw['dfsSwitch']}' == '1' ? 'شغال' : 'مقفول'}. لما يشتغل الراوتر ممكن يغيّر القناة لوحده لو لقى رادار.', 'DFS (radar channels on 5 GHz): ${'${r.raw['dfsSwitch']}' == '1' ? 'on' : 'off'}. When on, the router may switch channel by itself if it detects radar.'),
+              style: TextStyle(color: p.muted, fontSize: 12)),
         Wrap(spacing: 8, children: [
           for (final v in const [50, 75, 100])
             ChoiceChip(
@@ -250,6 +253,8 @@ class _NetworkScreenState extends State<NetworkScreen> {
             dns2.text = '';
           }),
         ]),
+        Text(L('DNS المشفّر (DoH/DoT): الراوتر ده مش بيدعمه، بس تقدر تشغّله على الموبايل نفسه من إعدادات "DNS خاص" في أندرويد.', 'Encrypted DNS (DoH/DoT): this router doesn\'t support it, but you can enable "Private DNS" on Android itself.'),
+            style: TextStyle(color: p.muted, fontSize: 12)),
         const SizedBox(height: 12),
         Row(children: [
           Expanded(child: field(start, L('أول عنوان', 'Range start'))),

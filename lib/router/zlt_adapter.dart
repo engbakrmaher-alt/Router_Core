@@ -56,6 +56,10 @@ class ZltAdapter extends RouterAdapter {
     'login_fail', 'login_fail2', 'login_time', 'user_level',
   };
 
+  /// Same filtering the real replies go through; used by tests.
+  static void logForTest(Map<String, dynamic> reply) =>
+      _log(0, 'TEST', jsonEncode({for (final e in reply.entries) if (_safeFields.contains(e.key)) e.key: e.value}));
+
   static void _log(int cmd, String method, Object detail) {
     final t = DateTime.now();
     final stamp = '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}:${t.second.toString().padLeft(2, '0')}';

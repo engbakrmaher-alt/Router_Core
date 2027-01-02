@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../router/router_adapter.dart';
 import '../state.dart';
+import '../prefs.dart';
 import '../ui.dart';
 import 'common.dart';
 import 'shell.dart';
@@ -57,6 +58,50 @@ class FamilyScreen extends StatelessWidget {
                       await _apply(context, s);
                     },
             ),
+          ]),
+        ),
+        AppCard(
+          child: Column(children: [
+            Row(children: [
+              IconTile(s.automationPaused ? Icons.play_circle_rounded : Icons.pause_circle_outline_rounded, color: s.automationPaused ? p.warning : p.primary),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(L('إيقاف كل القواعد التلقائية', 'Pause all automation'), style: TextStyle(fontWeight: FontWeight.w800, color: p.text)),
+                  Text(L('المواعيد والحدود مش هتطبق لحد ما ترجعها، ومن غير ما تتمسح', 'Schedules and limits stop until resumed, nothing is deleted'),
+                      style: TextStyle(color: p.muted, fontSize: 12.5)),
+                ]),
+              ),
+              Switch(value: s.automationPaused, onChanged: s.setAutomationPaused),
+            ]),
+            const Divider(),
+            Row(children: [
+              Expanded(
+                child: TextButton.icon(
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AppScope(state: s, child: const WeekCalendarScreen()))),
+                  icon: const Icon(Icons.calendar_view_week_rounded),
+                  label: Text(L('التقويم الأسبوعي', 'Weekly calendar')),
+                ),
+              ),
+              Expanded(
+                child: TextButton.icon(
+                  onPressed: () => _holidays(context, s),
+                  icon: const Icon(Icons.beach_access_rounded),
+                  label: Text(L('الإجازات (${s.holidays.length})', 'Holidays (${s.holidays.length})')),
+                ),
+              ),
+            ]),
+            Builder(builder: (context) {
+              final off = s.wantedOff;
+              return Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(
+                    off.isEmpty
+                        ? L('دلوقتي: القواعد مش قافلة النت عن أي جهاز', 'Right now: rules are not cutting any device')
+                        : L('دلوقتي: القواعد قافلة النت عن ${off.map(s.nameOf).join('، ')}', 'Right now: rules cut ${off.map(s.nameOf).join(', ')}'),
+                    style: TextStyle(color: p.muted, fontSize: 12.5)),
+              );
+            }),
           ]),
         ),
         SectionTitle(tr('ملفات العيلة'),
@@ -156,6 +201,32 @@ class _ProfileCard extends StatelessWidget {
             ),
           ),
         ]),
+        if (pr.extraUntil > DateTime.now().millisecondsSinceEpoch)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Pill(L('وقت إضافي لحد ${fmtClock(DateTime.fromMillisecondsSinceEpoch(pr.extraUntil))}', 'Extra time until ${fmtClock(DateTime.fromMillisecondsSinceEpoch(pr.extraUntil))}'), p.success, icon: Icons.more_time_rounded),
+          ),
+        if (off)
+          Wrap(spacing: 6, children: [
+            for (final m in const [15, 30, 60])
+              ActionChip(
+                avatar: const Icon(Icons.more_time_rounded, size: 17),
+                label: Text(L('+$m د', '+$m min')),
+                onPressed: () => s.giveExtraTime(pr, Duration(minutes: m)),
+              ),
+          ]),
+        for (final (a, b) in s.conflictsOf(pr))
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Row(children: [
+              Icon(Icons.warning_amber_rounded, size: 17, color: p.warning),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(L('"${a.name}" و"${b.name}" متداخلين. الأولوية: النت بيتقفل لو أي واحد فيهم شغال.', '"${a.name}" and "${b.name}" overlap. Priority: internet is off if either is active.'),
+                    style: TextStyle(color: p.warning, fontSize: 12)),
+              ),
+            ]),
+          ),
         if (pr.schedules.isNotEmpty) ...[
           SizedBox(height: 8),
           for (final sc in pr.schedules)
@@ -289,6 +360,8 @@ Future<void> _editSchedule(BuildContext context, AppState s, Profile pr, Schedul
   var days = <int>{...(existing?.days ?? [1, 2, 3, 4, 5, 6, 7])};
   var start = existing?.start ?? 22 * 60;
   var end = existing?.end ?? 7 * 60;
+  var holidayOff = existing?.holidayOff ?? false;
+  String? from = existing?.from, to = existing?.to;
 
   Future<int?> pick(BuildContext c, int v) async {
     final t = await showTimePicker(context: c, initialTime: TimeOfDay(hour: v ~/ 60, minute: v % 60));
@@ -324,6 +397,33 @@ Future<void> _editSchedule(BuildContext context, AppState s, Profile pr, Schedul
           ]),
           SizedBox(height: 12),
           TextField(controller: name, decoration: InputDecoration(labelText: tr('اسم الموعد'))),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            value: holidayOff,
+            onChanged: (v) => set(() => holidayOff = v),
+            title: Text(L('ميشتغلش في الإجازات', 'Skip on holidays')),
+          ),
+          Row(children: [
+            Expanded(
+              child: OutlinedButton(
+                onPressed: () async {
+                  final d = await showDatePicker(context: c, firstDate: DateTime(2024), lastDate: DateTime(2035), initialDate: DateTime.now());
+                  set(() => from = d == null ? null : _day(d));
+                },
+                child: Text(from == null ? L('من تاريخ (اختياري)', 'From date (optional)') : from!),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: OutlinedButton(
+                onPressed: () async {
+                  final d = await showDatePicker(context: c, firstDate: DateTime(2024), lastDate: DateTime(2035), initialDate: DateTime.now());
+                  set(() => to = d == null ? null : _day(d));
+                },
+                child: Text(to == null ? L('لحد تاريخ (اختياري)', 'To date (optional)') : to!),
+              ),
+            ),
+          ]),
           SizedBox(height: 12),
           Wrap(spacing: 6, runSpacing: 6, children: [
             for (final d in [6, 7, 1, 2, 3, 4, 5])
@@ -379,7 +479,10 @@ Future<void> _editSchedule(BuildContext context, AppState s, Profile pr, Schedul
       ..name = name.text.trim().isEmpty ? tr('موعد') : name.text.trim()
       ..days = days.toList()
       ..start = start
-      ..end = end;
+      ..end = end
+      ..holidayOff = holidayOff
+      ..from = from
+      ..to = to;
     if (existing == null) pr.schedules.add(sc);
   } else if (res == 'delete' && existing != null) {
     pr.schedules.remove(existing);
@@ -388,4 +491,112 @@ Future<void> _editSchedule(BuildContext context, AppState s, Profile pr, Schedul
   }
   await s.saveProfiles();
   if (context.mounted) await _apply(context, s);
+}
+
+
+String _day(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+Future<void> _holidays(BuildContext context, AppState s) async {
+  final days = {...s.holidays};
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    builder: (c) => StatefulBuilder(
+      builder: (c, set) => Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(L('الإجازات الرسمية والدراسية', 'Holidays'), style: TextStyle(fontFamily: 'Amiri', fontSize: 22, color: c.pal.text)),
+          Text(L('المواعيد اللي عليها "ميشتغلش في الإجازات" مش هتتطبق في الأيام دي.', 'Schedules marked "Skip on holidays" won\'t run on these days.'), style: TextStyle(color: c.pal.muted, fontSize: 12.5)),
+          const SizedBox(height: 10),
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            for (final d in days.toList()..sort()) InputChip(label: Text(d), onDeleted: () => set(() => days.remove(d))),
+          ]),
+          const SizedBox(height: 10),
+          PrimaryButton(
+            outlined: true,
+            label: L('أضف يوم أو فترة', 'Add a day or range'),
+            icon: Icons.add_rounded,
+            onPressed: () async {
+              final r = await showDateRangePicker(context: c, firstDate: DateTime(2024), lastDate: DateTime(2035));
+              if (r == null) return;
+              set(() {
+                for (var d = r.start; !d.isAfter(r.end); d = d.add(const Duration(days: 1))) {
+                  days.add(_day(d));
+                }
+              });
+            },
+          ),
+          const SizedBox(height: 8),
+          PrimaryButton(label: L('حفظ', 'Save'), onPressed: () async {
+            await s.setHolidays(days);
+            if (c.mounted) Navigator.pop(c);
+          }),
+        ]),
+      ),
+    ),
+  );
+}
+
+/// Week grid: which hours each profile has internet (green) or not.
+class WeekCalendarScreen extends StatelessWidget {
+  const WeekCalendarScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    final p = context.pal;
+    final order = [for (var i = 0; i < 7; i++) ((Prefs.weekStart - 1 + i) % 7) + 1];
+    final monday = DateTime.now().subtract(Duration(days: DateTime.now().weekday - 1));
+    return SubPage(
+      title: L('التقويم الأسبوعي', 'Weekly calendar'),
+      body: ListView(padding: const EdgeInsets.all(12), children: [
+        if (s.profiles.isEmpty) Padding(padding: const EdgeInsets.all(30), child: Center(child: Text(L('اعمل ملف عيلة الأول', 'Create a family profile first'), style: TextStyle(color: p.muted)))),
+        for (final pr in s.profiles) ...[
+          Padding(padding: const EdgeInsets.fromLTRB(6, 14, 6, 6), child: Text(pr.name, style: TextStyle(fontWeight: FontWeight.w800, color: p.text, fontSize: 16))),
+          AppCard(
+            margin: EdgeInsets.zero,
+            padding: const EdgeInsets.all(8),
+            child: Column(children: [
+              Row(children: [
+                const SizedBox(width: 44),
+                for (final h in const [0, 6, 12, 18]) Expanded(child: Text('$h', style: TextStyle(fontSize: 10, color: p.muted))),
+              ]),
+              for (final wd in order)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  child: Row(children: [
+                    SizedBox(width: 44, child: Text(kDayNames[wd]!, style: TextStyle(fontSize: 12, color: p.text))),
+                    for (var h = 0; h < 24; h++)
+                      Expanded(
+                        child: Container(
+                          height: 16,
+                          margin: const EdgeInsets.symmetric(horizontal: 0.5),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(2),
+                            color: pr.schedules.any((sc) => sc.activeAt(DateTime(monday.year, monday.month, monday.day + wd - 1, h, 30)))
+                                ? p.danger.withValues(alpha: 0.75)
+                                : p.accent.withValues(alpha: 0.55),
+                          ),
+                        ),
+                      ),
+                  ]),
+                ),
+            ]),
+          ),
+        ],
+        Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(children: [
+            Container(width: 12, height: 12, color: p.accent.withValues(alpha: 0.55)),
+            const SizedBox(width: 6),
+            Text(L('النت متاح', 'Allowed'), style: TextStyle(color: p.muted, fontSize: 12)),
+            const SizedBox(width: 16),
+            Container(width: 12, height: 12, color: p.danger.withValues(alpha: 0.75)),
+            const SizedBox(width: 6),
+            Text(L('النت مقفول', 'Blocked'), style: TextStyle(color: p.muted, fontSize: 12)),
+          ]),
+        ),
+      ]),
+    );
+  }
 }

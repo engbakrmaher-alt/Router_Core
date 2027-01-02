@@ -29,11 +29,11 @@ class Discovery {
       }
     } catch (_) {}
     hosts.addAll(_defaults);
-    final results = await Future.wait(hosts.map(_probe));
+    final results = await Future.wait(hosts.map(probe));
     return [for (final r in results) if (r != null) r];
   }
 
-  static Future<FoundRouter?> _probe(String host) async {
+  static Future<FoundRouter?> probe(String host) async {
     try {
       final res = await http.get(Uri.parse('http://$host/')).timeout(Duration(seconds: 2));
       final body = res.body.length > 20000 ? res.body.substring(0, 20000) : res.body;

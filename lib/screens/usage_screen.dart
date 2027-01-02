@@ -12,7 +12,7 @@ class UsageScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final p = context.pal;
-    final quota = s.storage.quotaGb;
+    final quota = s.totalQuotaGb;
     final used = s.usedBytes;
     final quotaBytes = quota * 1024 * 1024 * 1024;
     final ratio = quota > 0 ? (used / quotaBytes).clamp(0.0, 1.0) : 0.0;

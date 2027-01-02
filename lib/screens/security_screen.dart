@@ -85,6 +85,64 @@ class _SecurityScreenState extends State<SecurityScreen> {
             ),
           ]),
         ),
+        if (s.identityWarning != null)
+          AppCard(
+            color: p.danger.withValues(alpha: 0.08),
+            borderColor: p.danger.withValues(alpha: 0.4),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(children: [Icon(Icons.gpp_bad_rounded, color: p.danger), const SizedBox(width: 8), Expanded(child: Text(s.identityWarning!, style: TextStyle(color: p.text)))]),
+              Align(alignment: AlignmentDirectional.centerEnd, child: TextButton(onPressed: s.trustCurrentRouter, child: Text(L('ده الراوتر بتاعي، صدّقه', 'This is my router, trust it')))),
+            ]),
+          ),
+        if (s.storage.readObject('adminWeak')['weak'] == true)
+          AppCard(
+            color: p.warning.withValues(alpha: 0.08),
+            borderColor: p.warning.withValues(alpha: 0.4),
+            child: Row(children: [
+              Icon(Icons.password_rounded, color: p.warning),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(L('باسورد دخول الراوتر سهل أو الافتراضي. غيّره من صفحة الراوتر: Management ← System Settings ← Modify Password، واستخدم 10 حروف وأرقام على الأقل.',
+                    'The router admin password is weak or the default. Change it on the router page: Management → System Settings → Modify Password, with at least 10 letters and digits.'),
+                    style: TextStyle(color: p.text, fontSize: 13, height: 1.5)),
+              ),
+            ]),
+          ),
+        AppCard(
+          child: Row(children: [
+            Icon(Icons.http_rounded, color: p.warning),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(L('الراوتر ده بيتكلم HTTP من غير تشفير جوه الشبكة. ادخل عليه بس من شبكة بيتك، مش من واي فاي عام.',
+                  'This router talks plain HTTP inside the network. Manage it only from your own network, never from public Wi-Fi.'),
+                  style: TextStyle(color: p.muted, fontSize: 12.5, height: 1.5)),
+            ),
+          ]),
+        ),
+        SectionTitle(L('إعدادات أمان موصى بيها', 'Recommended security')),
+        AppCard(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            for (final (ok, t) in [
+              (w != null && !weakWifi, L('تشفير WPA2 أو أعلى', 'WPA2 encryption or higher')),
+              (w != null && !shortPass && !(w.isOpen), L('باسورد واي فاي 10 حروف أو أكتر', 'Wi-Fi password of 10+ characters')),
+              (s.storage.readObject('adminWeak')['weak'] != true, L('باسورد الراوتر مش الافتراضي', 'Router password is not the default')),
+              (s.storage.readObject('notif')['newDevice'] != false, L('تنبيه الأجهزة الجديدة شغال', 'New-device alerts on')),
+              (strangers.isEmpty, L('كل الأجهزة معروفة', 'All devices recognised')),
+              (s.snapshots.isNotEmpty, L('في نسخة من إعدادات الراوتر', 'A router settings snapshot exists')),
+            ])
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(children: [
+                  Icon(ok ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded, size: 20, color: ok ? p.success : p.muted),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(t, style: TextStyle(color: p.text))),
+                ]),
+              ),
+            const SizedBox(height: 6),
+            Text(L('الاقتراحات دي مش بتتطبق لوحدها. كل تغيير بتعمله بنفسك من الصفحة بتاعته.', 'These are never applied silently. You make each change yourself from its page.'),
+                style: TextStyle(color: p.muted, fontSize: 12)),
+          ]),
+        ),
         SectionTitle(tr('الفحص')),
         _check(
           context,

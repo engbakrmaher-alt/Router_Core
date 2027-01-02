@@ -27,7 +27,7 @@ class Exporter {
   }
 
   /// Daily usage + device online time. UTF-8 with BOM so Excel shows Arabic.
-  static Future<bool> csv(AppState s) async {
+  static Future<bool> csv(AppState s, {bool names = true}) async {
     final b = StringBuffer('\uFEFF');
     b.writeln('${L('اليوم', 'Day')},${L('الاستهلاك (ميجا)', 'Usage (MB)')}');
     final keys = s.history.daily.keys.toList()..sort();
@@ -37,9 +37,11 @@ class Exporter {
     b.writeln();
     b.writeln('${L('الجهاز', 'Device')},MAC,${L('دقايق الاتصال (7 أيام)', 'Online minutes (7 days)')}');
     final online = s.history.onlineTime(days: 7).entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+    var n = 0;
     for (final e in online) {
-      final name = s.nameOf(e.key).replaceAll(',', ' ');
-      b.writeln('$name,${e.key},${e.value.inMinutes}');
+      n++;
+      final name = names ? s.nameOf(e.key).replaceAll(',', ' ') : 'Device $n';
+      b.writeln('$name,${names ? e.key : '-'},${e.value.inMinutes}');
     }
     b.writeln();
     b.writeln('${L('انقطاع النت من', 'Outage from')},${L('لحد', 'to')},${L('دقايق', 'minutes')}');
@@ -49,7 +51,7 @@ class Exporter {
     return _save('RouterCore-usage-${_stamp()}.csv', Uint8List.fromList(utf8.encode(b.toString())), L('احفظ الإحصائيات', 'Save statistics'));
   }
 
-  static Future<bool> pdf(AppState s) async {
+  static Future<bool> pdf(AppState s, {bool names = true}) async {
     final font = pw.Font.ttf(await rootBundle.load('assets/fonts/Tajawal-Regular.ttf'));
     final bold = pw.Font.ttf(await rootBundle.load('assets/fonts/Tajawal-Bold.ttf'));
     final dir = isEnglish ? pw.TextDirection.ltr : pw.TextDirection.rtl;
@@ -90,7 +92,7 @@ class Exporter {
         for (var i = 0; i < 7; i++) row(History.dayKey(now.subtract(Duration(days: 6 - i))), fmtBytes(week[i])),
         pw.SizedBox(height: 16),
         pw.Text(L('أكتر الأجهزة اتصالاً', 'Most connected devices'), style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold)),
-        for (final e in online.take(15)) row(s.nameOf(e.key), L('${e.value.inHours} س ${e.value.inMinutes % 60} د', '${e.value.inHours}h ${e.value.inMinutes % 60}m')),
+        for (final (i, e) in online.take(15).indexed) row(names ? s.nameOf(e.key) : 'Device ${i + 1}', L('${e.value.inHours} س ${e.value.inMinutes % 60} د', '${e.value.inHours}h ${e.value.inMinutes % 60}m')),
       ],
     ));
     return _save('RouterCore-report-${_stamp()}.pdf', await doc.save(), L('احفظ التقرير', 'Save report'));

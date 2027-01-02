@@ -8,6 +8,7 @@ import '../l10n.dart';
 import '../prefs.dart';
 import '../router/demo_adapter.dart';
 import '../services/discovery.dart';
+import '../services/toolkit.dart';
 import '../storage.dart';
 import '../ui.dart';
 import 'diagnostics_screen.dart';
@@ -87,7 +88,30 @@ class _LoginScreenState extends State<LoginScreen> {
     });
     final router = ZltAdapter(host: host);
     try {
+      // Make sure this is the same router as last time before sending the password.
+      final saved = '${widget.storage.readObject('fingerprints')['fp@$host'] ?? ''}';
+      if (saved.isNotEmpty && !auto) {
+        final found = await Discovery.probe(host);
+        final maker = saved.split('|').first.toLowerCase();
+        if (found != null && found.maker.toLowerCase() != maker && mounted) {
+          final go = await showDialog<bool>(
+            context: context,
+            builder: (d) => AlertDialog(
+              title: Text(L('راوتر مختلف؟', 'Different router?')),
+              content: Text(L('الجهاز على $host شكله ${found.maker} مش نفس الراوتر المحفوظ. متأكد إنك عايز تبعتله الباسورد؟',
+                  'The device at $host looks like ${found.maker}, not the saved router. Send the password anyway?')),
+              actions: [
+                TextButton(onPressed: () => Navigator.pop(d, false), child: Text(L('لأ', 'No'))),
+                FilledButton(onPressed: () => Navigator.pop(d, true), child: Text(L('أيوه', 'Yes'))),
+              ],
+            ),
+          );
+          if (go != true) return;
+        }
+      }
       await router.login(user, pass);
+      await widget.storage.writeObject('adminWeak', {'host': host, 'weak': kDefaultPasswords.contains(pass.trim().toLowerCase()) || pass.length < 6});
+      await widget.storage.writeObject('routerMeta', {...widget.storage.readObject('routerMeta'), host: DateTime.now().millisecondsSinceEpoch});
       await widget.storage.saveLogin(host, user, _remember);
       await widget.storage.saveRouter(router.modelName, host, user);
       if (_remember) {

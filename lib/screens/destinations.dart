@@ -5,6 +5,12 @@ import '../prefs.dart';
 import '../state.dart';
 import 'common.dart';
 import 'assistant_screen.dart';
+import 'finance_screen.dart';
+import 'glossary.dart';
+import 'integrations_screen.dart';
+import 'monitor_screen.dart';
+import 'tools_hub_screen.dart';
+import 'workbench_screen.dart';
 import 'diagnostics_screen.dart';
 import 'help_screen.dart';
 import 'network_screen.dart';
@@ -40,6 +46,9 @@ class Destination {
 
   void open(BuildContext context) {
     final s = AppScope.read(context);
+    final rec = [for (final e in (s.storage.readObject('ui')['recent'] as List? ?? const [])) '$e']..remove(id);
+    rec.insert(0, id);
+    s.storage.writeObject('ui', {...s.storage.readObject('ui'), 'recent': rec.take(8).toList()});
     if (tab != null) {
       Navigator.of(context).popUntil((r) => r.isFirst);
       ShellNav.goTab?.call(tab!);
@@ -84,6 +93,18 @@ List<Destination> toolPages(AppState s) => [
           keywords: ['telegram', tr('تليجرام')], page: () => RemoteScreen()),
       Destination('layout', Icons.dashboard_customize_outlined, L('تخصيص الرئيسية', 'Customize home'), page: () => HomeLayoutScreen()),
       Destination('log', Icons.bug_report_outlined, L('سجل التشخيص', 'Diagnostics log'), keywords: ['log'], page: () => DiagnosticsScreen(), proOnly: true),
+      Destination('tools', Icons.handyman_rounded, L('أدوات الشبكة', 'Network tools'),
+          keywords: ['subnet', 'port', 'tls', 'cgnat', 'wan', 'أدوات', 'منفذ'], page: () => const ToolsHubScreen()),
+      Destination('finance', Icons.account_balance_wallet_rounded, L('الباقة والتكلفة', 'Plan & costs'),
+          keywords: ['price', 'سعر', 'فاتورة', 'bill', 'payment', 'دفع'], page: () => const FinanceScreen()),
+      Destination('workbench', Icons.inventory_rounded, L('الأماكن والمعدات والأعطال', 'Sites, equipment & tickets'),
+          keywords: ['inventory', 'جرد', 'ticket', 'تذكرة', 'عطل', 'ضمان'], page: () => const WorkbenchScreen(), proOnly: true),
+      Destination('integrations', Icons.hub_rounded, L('الربط والتكامل', 'Integrations'),
+          keywords: ['api', 'webhook', 'home assistant', 'windows', 'startup'], page: () => const IntegrationsScreen(), proOnly: true),
+      Destination('monitor', Icons.fullscreen_rounded, L('شاشة المراقبة', 'Monitor mode'), keywords: ['fullscreen', 'شاشة'], page: () => const MonitorScreen()),
+      Destination('share', Icons.ios_share_rounded, L('مشاركة حالة الشبكة', 'Share status'), keywords: ['image', 'صورة'], page: () => const ShareCardScreen()),
+      Destination('compare', Icons.compare_rounded, L('مقارنة جهازين', 'Compare devices'), keywords: ['compare', 'مقارنة'], page: () => const CompareScreen()),
+      Destination('glossary', Icons.menu_book_rounded, L('معاني الكلمات الفنية', 'Glossary'), keywords: ['rsrp', 'dns', 'معنى'], page: () => const GlossaryScreen()),
       Destination('help', Icons.help_outline_rounded, L('المساعدة والدعم', 'Help & support'),
           keywords: ['help', 'faq', 'bug', 'مشكلة', 'دليل'], page: () => const HelpScreen()),
       Destination('settings', Icons.settings_outlined, L('الإعدادات', 'Settings'),

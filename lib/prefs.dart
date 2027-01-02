@@ -13,6 +13,17 @@ class Prefs {
   static final railExpanded = ValueNotifier<bool>(true);
   static final privacy = ValueNotifier<bool>(false);
   static final demo = ValueNotifier<bool>(false);
+  static final readOnly = ValueNotifier<bool>(false);
+  static final highContrast = ValueNotifier<bool>(false);
+  static final reduceMotion = ValueNotifier<bool>(false);
+  static bool lowData = false;
+  static bool binaryUnits = false; // GiB instead of GB
+  static bool westernDigits = true;
+  static int weekStart = 6; // 6 = Saturday, 7 = Sunday, 1 = Monday
+  static int idleLockMinutes = 2;
+  static int retentionDays = 30;
+  static int lastTab = 0;
+  static String goal = '';
   static bool onboarded = false;
 
   static late AppStorage _s;
@@ -31,9 +42,28 @@ class Prefs {
     railExpanded.value = m['rail'] != false;
     privacy.value = m['privacy'] == true;
     onboarded = m['onboarded'] == true;
+    readOnly.value = m['readOnly'] == true;
+    highContrast.value = m['contrast'] == true;
+    reduceMotion.value = m['motion'] == true;
+    lowData = m['lowData'] == true;
+    binaryUnits = m['gib'] == true;
+    westernDigits = m['digits'] != 'arabic';
+    weekStart = (m['week'] as num?)?.toInt() ?? 6;
+    idleLockMinutes = (m['idle'] as num?)?.toInt() ?? 2;
+    retentionDays = (m['retention'] as num?)?.toInt() ?? 30;
+    lastTab = (m['lastTab'] as num?)?.toInt() ?? 0;
+    goal = '${m['goal'] ?? ''}';
+    kBinaryUnits = binaryUnits;
+    kArabicDigits = !westernDigits;
   }
 
-  static Future<void> save() => _s.writeObject('appearance', {
+  static Future<void> save() {
+    kBinaryUnits = binaryUnits;
+    kArabicDigits = !westernDigits;
+    return _save();
+  }
+
+  static Future<void> _save() => _s.writeObject('appearance', {
         'mode': switch (themeMode.value) { ThemeMode.dark => 'dark', ThemeMode.system => 'system', _ => 'light' },
         'theme': themeId.value,
         'lang': appLang.value,
@@ -41,6 +71,17 @@ class Prefs {
         'rail': railExpanded.value,
         'privacy': privacy.value,
         'onboarded': onboarded,
+        'readOnly': readOnly.value,
+        'contrast': highContrast.value,
+        'motion': reduceMotion.value,
+        'lowData': lowData,
+        'gib': binaryUnits,
+        'digits': westernDigits ? 'western' : 'arabic',
+        'week': weekStart,
+        'idle': idleLockMinutes,
+        'retention': retentionDays,
+        'lastTab': lastTab,
+        'goal': goal,
       });
 
   // ---- home layout: order of sections and which are hidden

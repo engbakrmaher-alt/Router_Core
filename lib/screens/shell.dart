@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../router/router_adapter.dart';
+import '../router/safe_router.dart';
 import '../services/updater.dart';
 import '../state.dart';
 import '../storage.dart';
@@ -15,6 +17,7 @@ import 'family_screen.dart';
 import 'help_screen.dart';
 import 'login_screen.dart';
 import 'map_screen.dart';
+import 'search_screen.dart';
 import 'security_screen.dart';
 import 'settings_screen.dart';
 
@@ -30,7 +33,7 @@ class Shell extends StatefulWidget {
 
 class _ShellState extends State<Shell> with WidgetsBindingObserver {
   late final AppState _state;
-  int _tab = 0;
+  int _tab = Prefs.lastTab.clamp(0, 4);
   final _messenger = GlobalKey<ScaffoldMessengerState>();
 
   @override
@@ -38,7 +41,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _state = AppState(
-      router: widget.router,
+      router: SafeRouter(widget.router),
       storage: widget.storage,
       onSessionLost: _sessionLost,
       onAlert: (m) => _messenger.currentState?.showSnackBar(SnackBar(
@@ -82,11 +85,19 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => LoginScreen(storage: widget.storage)));
   }
 
-  void _go(int i) => setState(() => _tab = i);
+  void _go(int i) {
+    setState(() => _tab = i);
+    Prefs.lastTab = i;
+    Prefs.save();
+  }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState s) {
-    if (s == AppLifecycleState.resumed) _state.refresh(silent: true);
+    if (s == AppLifecycleState.resumed) {
+      _state.setBackground(false);
+      _state.refresh(silent: true);
+    }
+    if (s == AppLifecycleState.paused || s == AppLifecycleState.hidden) _state.setBackground(true);
   }
 
   @override
@@ -117,7 +128,17 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       state: _state,
       child: ScaffoldMessenger(
         key: _messenger,
-        child: Scaffold(
+        child: CallbackShortcuts(
+          bindings: {
+            const SingleActivator(LogicalKeyboardKey.keyK, control: true): _openSearch,
+            const SingleActivator(LogicalKeyboardKey.keyF, control: true): _openSearch,
+            const SingleActivator(LogicalKeyboardKey.keyR, control: true): () => _state.refresh(),
+            const SingleActivator(LogicalKeyboardKey.f5): () => _state.refresh(),
+            for (var i = 0; i < 5; i++) SingleActivator(LogicalKeyboardKey(0x00000000031 + i), control: true): () => _go(i),
+          },
+          child: Focus(
+            autofocus: true,
+            child: Scaffold(
           key: _scaffold,
           drawer: wide ? null : Drawer(backgroundColor: p.card, child: SideMenu(selected: _tab, onTab: _go, inDrawer: true)),
           body: Column(children: [
@@ -184,8 +205,16 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
                   ),
                 ),
         ),
+        ),
+        ),
       ),
     );
+  }
+
+  void _openSearch() {
+    final ctx = _scaffold.currentContext;
+    if (ctx == null) return;
+    Navigator.of(ctx).push(MaterialPageRoute(builder: (_) => AppScope(state: _state, child: const SearchScreen())));
   }
 }
 
@@ -300,7 +329,7 @@ class EventsButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final p = context.pal;
-    final recent = s.events.where((e) => DateTime.now().difference(e.at).inHours < 24).length;
+    final recent = s.unread;
     return IconButton(
       tooltip: tr('التنبيهات'),
       onPressed: () => showModalBottomSheet<void>(
@@ -347,6 +376,7 @@ class _EventsSheet extends StatelessWidget {
           padding: EdgeInsets.fromLTRB(20, 18, 12, 6),
           child: Row(children: [
             Expanded(child: Text(tr('النشاط والتنبيهات'), style: TextStyle(fontFamily: 'Amiri', fontSize: 22, color: p.text))),
+            if (s.unread > 0) TextButton(onPressed: s.markAllRead, child: Text(L('اتقرت كلها', 'Mark all read'))),
             if (s.events.isNotEmpty) TextButton(onPressed: s.clearEvents, child: Text(tr('مسح'))),
           ]),
         ),
@@ -358,7 +388,18 @@ class _EventsSheet extends StatelessWidget {
                   itemCount: s.events.length,
                   itemBuilder: (_, i) {
                     final e = s.events[i];
+                    final lvl = [L('معلومة', 'Info'), L('تحذير', 'Warning'), L('مهم جداً', 'Critical')][e.level];
+                    final target = switch (e.kind) { 'new' || 'block' || 'unblock' || 'conflict' => 1, 'schedule' => 3, 'security' || 'config' => 4, _ => null };
                     return ListTile(
+                      tileColor: e.read ? null : p.accentSoft.withValues(alpha: 0.5),
+                      onTap: () async {
+                        e.read = true;
+                        await s.storage.writeList('events', [for (final x in s.events) x.toJson()]);
+                        if (!context.mounted) return;
+                        Navigator.pop(context);
+                        if (target != null) ShellNav.goTab?.call(target);
+                      },
+                      trailing: Pill(lvl, [p.muted, p.warning, p.danger][e.level]),
                       leading: IconTile(icon(e.kind), color: color(e.kind), size: 40),
                       title: Text(e.text, style: TextStyle(fontSize: 14, height: 1.4)),
                       subtitle: Text(fmtAgo(e.at), style: TextStyle(color: p.muted, fontSize: 12)),

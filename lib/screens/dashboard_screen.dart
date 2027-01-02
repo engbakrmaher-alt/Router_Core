@@ -9,6 +9,11 @@ import '../prefs.dart';
 import '../ui.dart';
 import 'common.dart';
 import 'assistant_screen.dart';
+import 'finance_screen.dart';
+import 'integrations_screen.dart';
+import 'monitor_screen.dart';
+import 'tools_hub_screen.dart';
+import 'workbench_screen.dart';
 import 'diagnostics_screen.dart';
 import 'help_screen.dart';
 import 'network_screen.dart';
@@ -49,6 +54,11 @@ class DashboardScreen extends StatelessWidget {
       _Tool(Icons.insights_rounded, L('التقرير الأسبوعي', 'Weekly report'), () => _push(context, ReportScreen())),
       _Tool(Icons.restart_alt_rounded, L('ريستارت الراوتر', 'Restart router'), () => _reboot(context, s)),
       if (pro) _Tool(Icons.settings_ethernet_rounded, L('الشبكة المتقدمة', 'Advanced network'), () => _push(context, const NetworkScreen())),
+      _Tool(Icons.handyman_rounded, L('أدوات الشبكة', 'Network tools'), () => _push(context, const ToolsHubScreen())),
+      _Tool(Icons.account_balance_wallet_rounded, L('الباقة والتكلفة', 'Plan & costs'), () => _push(context, const FinanceScreen())),
+      _Tool(Icons.fullscreen_rounded, L('شاشة المراقبة', 'Monitor'), () => _push(context, const MonitorScreen())),
+      if (pro) _Tool(Icons.inventory_rounded, L('المعدات والأعطال', 'Equipment & tickets'), () => _push(context, const WorkbenchScreen())),
+      if (pro) _Tool(Icons.hub_rounded, L('الربط', 'Integrations'), () => _push(context, const IntegrationsScreen())),
       _Tool(Icons.help_outline_rounded, L('المساعدة', 'Help'), () => _push(context, const HelpScreen())),
       _Tool(Icons.settings_outlined, L('الإعدادات', 'Settings'), () => _push(context, SettingsScreen())),
     ];
@@ -167,6 +177,12 @@ class _HealthCard extends StatelessWidget {
             Text(title, style: TextStyle(fontFamily: 'Amiri', fontSize: 27, height: 1.3, color: p.text)),
             SizedBox(height: 4),
             Text(sub, style: TextStyle(color: p.muted, fontSize: 12.5)),
+            if (s.lastSuccess != null)
+              Text(
+                  DateTime.now().difference(s.lastSuccess!).inSeconds > 60
+                      ? L('⚠️ البيانات قديمة: آخر تحديث ${fmtAgo(s.lastSuccess!)}', '⚠️ Stale data: last update ${fmtAgo(s.lastSuccess!)}')
+                      : L('آخر تحديث ${fmtClock(s.lastSuccess!)}', 'Updated ${fmtClock(s.lastSuccess!)}'),
+                  style: TextStyle(color: DateTime.now().difference(s.lastSuccess!).inSeconds > 60 ? p.warning : p.muted, fontSize: 11.5)),
             SizedBox(height: 12),
             Row(children: [
               SignalBars(st?.signalLevel ?? s.signal?.level ?? 0),
@@ -468,7 +484,7 @@ class _PlanCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.pal;
     final s = state;
-    final q = s.storage.quotaGb;
+    final q = s.totalQuotaGb;
     final rem = s.remainingBytes;
     final ratio = q > 0 ? (s.usedBytes / (q * 1024 * 1024 * 1024)).clamp(0.0, 1.0) : 0.0;
     final color = ratio > 0.9 ? p.danger : (ratio > 0.75 ? p.warning : p.accent);

@@ -101,7 +101,7 @@ String fmtDuration(Duration d) {
 String fmtClock(DateTime t) {
   final h = t.hour % 12 == 0 ? 12 : t.hour % 12;
   final m = t.minute.toString().padLeft(2, '0');
-  return '$h:$m ${t.hour < 12 ? tr('ص') : tr('م')}';
+  return digits('$h:$m ${t.hour < 12 ? tr('ص') : tr('م')}');
 }
 
 String fmtMinutes(int minutes) => fmtClock(DateTime(2000, 1, 1, minutes ~/ 60, minutes % 60));

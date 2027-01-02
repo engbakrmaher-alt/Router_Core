@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
@@ -5,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:local_auth/local_auth.dart';
 
+import '../prefs.dart';
 import '../ui.dart';
 import '../l10n.dart';
 
@@ -68,17 +70,27 @@ class LockGate extends StatefulWidget {
 class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
   bool? _locked;
   DateTime? _pausedAt;
+  DateTime _lastTouch = DateTime.now();
+  Timer? _idle;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     AppLock.enabled.then((v) => setState(() => _locked = v));
+    // Locks after the chosen minutes without any touch, also in the foreground.
+    _idle = Timer.periodic(const Duration(seconds: 30), (_) async {
+      if (_locked == true || Prefs.idleLockMinutes <= 0) return;
+      if (DateTime.now().difference(_lastTouch).inMinutes >= Prefs.idleLockMinutes && await AppLock.enabled && mounted) {
+        setState(() => _locked = true);
+      }
+    });
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _idle?.cancel();
     super.dispose();
   }
 
@@ -88,18 +100,23 @@ class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
     if (s == AppLifecycleState.resumed && _pausedAt != null) {
       final away = DateTime.now().difference(_pausedAt!);
       _pausedAt = null;
-      if (away.inMinutes >= 2 && await AppLock.enabled && mounted) setState(() => _locked = true);
+      if (away.inMinutes >= Prefs.idleLockMinutes && await AppLock.enabled && mounted) setState(() => _locked = true);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     if (_locked == null) return Scaffold(backgroundColor: context.pal.header);
-    return Stack(children: [
+    return Listener(
+      onPointerDown: (_) => _lastTouch = DateTime.now(),
+      child: Stack(children: [
       // keep the app (and its timers) alive under the lock
       Offstage(offstage: _locked!, child: TickerMode(enabled: !_locked!, child: widget.child)),
-      if (_locked!) LockScreen(onUnlocked: () => setState(() => _locked = false)),
-    ]);
+      if (_locked!) LockScreen(onUnlocked: () => setState(() {
+            _locked = false;
+            _lastTouch = DateTime.now();
+          })),
+    ]));
   }
 }
 

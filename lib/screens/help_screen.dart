@@ -9,6 +9,7 @@ import '../router/zlt_adapter.dart';
 import '../services/updater.dart';
 import '../ui.dart';
 import 'common.dart';
+import 'glossary.dart';
 
 const _repo = 'https://github.com/engbakrmaher-alt/Router_Core';
 
@@ -54,6 +55,15 @@ class HelpScreen extends StatelessWidget {
             IconTile(Icons.checklist_rounded, color: p.primary),
             const SizedBox(width: 12),
             Expanded(child: Text(L('الراوتر بتاعي بيدعم إيه؟', 'What does my router support?'), style: TextStyle(fontWeight: FontWeight.w800, color: p.text))),
+            ForwardChevron(color: p.muted),
+          ]),
+        ),
+        AppCard(
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const GlossaryScreen())),
+          child: Row(children: [
+            IconTile(Icons.menu_book_rounded, color: p.primary),
+            const SizedBox(width: 12),
+            Expanded(child: Text(L('معاني الكلمات الفنية', 'Glossary of technical terms'), style: TextStyle(fontWeight: FontWeight.w800, color: p.text))),
             ForwardChevron(color: p.muted),
           ]),
         ),

@@ -18,6 +18,7 @@ class StatsScreen extends StatefulWidget {
 
 class _StatsScreenState extends State<StatsScreen> {
   int _tab = 2;
+  bool _table = false;
 
   @override
   Widget build(BuildContext context) {
@@ -75,8 +76,27 @@ class _StatsScreenState extends State<StatsScreen> {
           icon: const Icon(Icons.ios_share_rounded),
           tooltip: L('تصدير', 'Export'),
           onSelected: (v) async {
+            var names = false;
+            final go = await showDialog<bool>(
+              context: context,
+              builder: (d) => StatefulBuilder(
+                builder: (d, set) => AlertDialog(
+                  title: Text(L('قبل التصدير', 'Before exporting')),
+                  content: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Text(L('الملف ممكن يتشارك مع ناس تانية. اختار تحط إيه فيه.', 'The file may be shared with others. Choose what goes in.')),
+                    CheckboxListTile(value: true, onChanged: null, title: Text(L('الاستهلاك والانقطاعات', 'Usage and outages'))),
+                    CheckboxListTile(value: names, onChanged: (x) => set(() => names = x ?? false), title: Text(L('أسامي الأجهزة وعناوين MAC', 'Device names and MAC addresses'))),
+                  ]),
+                  actions: [
+                    TextButton(onPressed: () => Navigator.pop(d, false), child: Text(L('إلغاء', 'Cancel'))),
+                    FilledButton(onPressed: () => Navigator.pop(d, true), child: Text(L('صدّر', 'Export'))),
+                  ],
+                ),
+              ),
+            );
+            if (go != true) return;
             try {
-              final ok = v == 'pdf' ? await Exporter.pdf(s) : await Exporter.csv(s);
+              final ok = v == 'pdf' ? await Exporter.pdf(s, names: names) : await Exporter.csv(s, names: names);
               if (ok && context.mounted) snack(context, L('اتحفظ', 'Saved'));
             } catch (e) {
               if (context.mounted) snack(context, '$e', error: true);
@@ -108,7 +128,33 @@ class _StatsScreenState extends State<StatsScreen> {
             Text(_tab == 0 ? fmtRate(s.speed.down) : fmtBytes(total),
                 style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: p.text)),
             const SizedBox(height: 12),
-            SizedBox(height: 170, child: values.isEmpty ? Center(child: Text(L('لسه مفيش بيانات', 'No data yet'), style: TextStyle(color: p.muted))) : BarChart(values: values, labels: labels, format: fmt)),
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: TextButton.icon(
+                onPressed: () => setState(() => _table = !_table),
+                icon: Icon(_table ? Icons.bar_chart_rounded : Icons.table_rows_rounded, size: 18),
+                label: Text(_table ? L('رسم', 'Chart') : L('جدول', 'Table')),
+              ),
+            ),
+            if (values.every((v) => v == 0))
+              SizedBox(height: 120, child: Center(child: Text(L('مفيش بيانات متسجلة للفترة دي', 'No recorded data for this period'), style: TextStyle(color: p.muted))))
+            else if (_table)
+              Column(children: [
+                for (var i = values.length - 1; i >= 0; i--)
+                  if (values[i] > 0 || _tab == 0)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 3),
+                      child: Row(children: [
+                        Expanded(child: Text(labels[i].isEmpty ? '#${i + 1}' : labels[i], style: TextStyle(color: p.muted))),
+                        Text(fmt(values[i]), style: TextStyle(fontWeight: FontWeight.w700, color: p.text)),
+                      ]),
+                    ),
+              ])
+            else
+              Semantics(
+                label: L('رسم بياني: الإجمالي ${fmt(total)}، الأعلى ${fmt(values.reduce(math.max))}', 'Chart: total ${fmt(total)}, highest ${fmt(values.reduce(math.max))}'),
+                child: ExcludeSemantics(child: SizedBox(height: 170, child: BarChart(values: values, labels: labels, format: fmt))),
+              ),
           ]),
         ),
         SectionTitle(L('مقارنة وتوقع', 'Compare & forecast')),

@@ -30,6 +30,22 @@ class SearchScreen extends StatefulWidget {
 
 class _SearchScreenState extends State<SearchScreen> {
   String _q = '';
+  final _ctl = TextEditingController();
+
+  List<String> _history(dynamic s) => [for (final e in (s.storage.readObject('ui')['searchHist'] as List? ?? const [])) '$e'];
+  List<Destination> _recent(dynamic s) {
+    final ids = [for (final e in (s.storage.readObject('ui')['recent'] as List? ?? const [])) '$e'];
+    final all = allDestinations(s);
+    return [for (final id in ids) ...all.where((d) => d.id == id)];
+  }
+
+  void _remember(dynamic s, String q) {
+    q = q.trim();
+    if (q.length < 2) return;
+    final h = _history(s)..remove(q);
+    h.insert(0, q);
+    s.storage.writeObject('ui', {...s.storage.readObject('ui'), 'searchHist': h.take(10).toList()});
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -54,8 +70,10 @@ class _SearchScreenState extends State<SearchScreen> {
       backgroundColor: p.bg,
       appBar: AppBar(
         title: TextField(
+          controller: _ctl,
           autofocus: true,
           onChanged: (v) => setState(() => _q = v),
+          onSubmitted: (v) => _remember(AppScope.read(context), v),
           style: TextStyle(color: p.onHeader),
           cursorColor: p.onHeader,
           decoration: InputDecoration(
@@ -69,6 +87,29 @@ class _SearchScreenState extends State<SearchScreen> {
         ),
       ),
       body: ListView(padding: const EdgeInsets.only(top: 8, bottom: 30), children: [
+        if (q.isEmpty && _history(s).isNotEmpty) ...[
+          SectionTitle(L('بحثت قبل كده', 'Recent searches'),
+              trailing: TextButton(onPressed: () async {
+                await s.storage.writeObject('ui', {...s.storage.readObject('ui'), 'searchHist': []});
+                setState(() {});
+              }, child: Text(L('امسح', 'Clear')))),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Wrap(spacing: 6, children: [for (final h in _history(s)) ActionChip(label: Text(h), onPressed: () => setState(() {
+                  _q = h;
+                  _ctl.text = h;
+                }))]),
+          ),
+        ],
+        if (q.isEmpty && _recent(s).isNotEmpty) ...[
+          SectionTitle(L('فتحتها مؤخراً', 'Recently opened')),
+          for (final d in _recent(s))
+            AppCard(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              onTap: () => d.open(context),
+              child: Row(children: [IconTile(d.icon, size: 38), const SizedBox(width: 12), Expanded(child: Text(d.title, style: TextStyle(color: p.text, fontWeight: FontWeight.w700)))]),
+            ),
+        ],
         if (q.isEmpty)
           Padding(
             padding: const EdgeInsets.all(40),
@@ -84,7 +125,10 @@ class _SearchScreenState extends State<SearchScreen> {
         for (final d in pages)
           AppCard(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            onTap: () => d.open(context),
+            onTap: () {
+              _remember(s, _q);
+              d.open(context);
+            },
             child: Row(children: [
               IconTile(d.icon, size: 38),
               const SizedBox(width: 12),

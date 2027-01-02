@@ -34,3 +34,12 @@ void rebuildAll(BuildContext context) {
 
   (context as Element).visitChildren(walk);
 }
+
+/// Show Arabic-Indic digits (٠١٢) instead of 0-9, in Arabic only.
+bool kArabicDigits = false;
+
+String digits(String s) {
+  if (!kArabicDigits || isEnglish) return s;
+  const a = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+  return s.replaceAllMapped(RegExp(r'[0-9]'), (m) => a[int.parse(m[0]!)]);
+}
