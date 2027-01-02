@@ -43,12 +43,14 @@ jobs:
         run: flutter test
       - name: Screen pictures (for design checks, never stops the build)
         run: flutter test test_screens/screens_test.dart || true
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: screen-pictures
-          path: build/screens
-          if-no-files-found: ignore
+      - name: Publish screen pictures to the "screens" branch
+        if: always() && github.ref != 'refs/heads/main'
+        run: |
+          [ -d build/screens ] || exit 0
+          cd build/screens
+          git init -q && git checkout -q -b screens
+          git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "screens ${{ github.run_number }}"
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" screens || true
       - name: Build APK
         run: flutter build apk --release --dart-define=APP_BUILD=${{ github.run_number }} --dart-define=APP_VERSION=${{ env.APP_VERSION }}
       - run: cp build/app/outputs/flutter-apk/app-release.apk RouterCore.apk
