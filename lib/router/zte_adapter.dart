@@ -29,6 +29,24 @@ class ZteAdapter extends RouterAdapter {
   final Map<String, String> _cookies = {};
   String _token = '';
   bool _logged = false;
+  int _lastStatus = 0;
+  String _lastType = '';
+
+  /// Safe one-line description of a reply that wasn't what we wanted.
+  String _what(String text) {
+    final kind = text.contains('login_entry')
+        ? 'login page'
+        : text.contains('logout_entry')
+            ? 'main page'
+            : text.trimLeft().startsWith('{')
+                ? 'json'
+                : text.contains('<ajax_response_xml_root')
+                    ? 'xml'
+                    : text.isEmpty
+                        ? 'empty'
+                        : 'other';
+    return 'http $_lastStatus $_lastType ${text.length}B $kind cookies=${_cookies.keys.join(',')}';
+  }
   String _model = 'ZTE';
   static RsaPublicKey? _pub;
 
@@ -74,7 +92,9 @@ class ZteAdapter extends RouterAdapter {
       rq.followRedirects = false;
       rq.headers.set('X-Requested-With', 'XMLHttpRequest');
       rq.headers.set('Referer', 'https://$host/');
-      rq.headers.set('Origin', 'https://$host');
+      if (method == 'POST') rq.headers.set('Origin', 'https://$host');
+      rq.headers.set('Accept', '*/*');
+      rq.headers.set('Cache-Control', 'no-cache');
       if (_cookies.isNotEmpty) rq.headers.set('Cookie', _cookies.entries.map((e) => '${e.key}=${e.value}').join('; '));
       headers?.forEach(rq.headers.set);
       if (body != null) {
@@ -90,6 +110,8 @@ class ZteAdapter extends RouterAdapter {
         if (i > 0) _cookies[first.substring(0, i).trim()] = first.substring(i + 1).trim();
       }
       final text = await rs.transform(utf8.decoder).join().timeout(const Duration(seconds: 15));
+      _lastStatus = rs.statusCode;
+      _lastType = rs.headers.contentType?.mimeType ?? '-';
       return text;
     } on TimeoutException {
       _log(method, '$pathAndQuery timeout');
@@ -152,7 +174,7 @@ class ZteAdapter extends RouterAdapter {
     final xml = await _req('GET', '/?_type=menuData&_tag=$tag$extra&_=${_ts()}');
     if (!xml.contains('<ajax_response_xml_root')) {
       _logged = false;
-      _log('GET', '$tag: not XML (session over?)');
+      _log('GET', '$tag: ${_what(xml)}');
       throw RouterException(RouterErrorKind.notAuthorized, tr('الجلسة انتهت أو حد تاني دخل على الراوتر.'));
     }
     final err = errorOf(xml);
@@ -169,6 +191,7 @@ class ZteAdapter extends RouterAdapter {
     final html = await _req('GET', '/?_type=menuView&_tag=$tag&Menu3Location=0&_=${_ts()}');
     final t = tokenIn(html);
     if (t == null) {
+      _log('VIEW', '$tag: ${_what(html)}');
       _logged = false;
       throw RouterException(RouterErrorKind.notAuthorized, tr('الجلسة انتهت أو حد تاني دخل على الراوتر.'));
     }
@@ -241,6 +264,7 @@ class ZteAdapter extends RouterAdapter {
     // Success check: the main page must be the logged-in one.
     final main = await _req('GET', '/');
     final t = tokenIn(main);
+    _log('LOGIN', 'main: ${_what(main)} token=${t != null}');
     if (t == null || !main.contains('logout_entry') || main.contains('login_entry')) {
       final msg = '${j['loginErrMsg'] ?? ''}'.trim();
       throw RouterException(RouterErrorKind.wrongPasswordOrBusy,
@@ -314,7 +338,7 @@ class ZteAdapter extends RouterAdapter {
       j = Map<String, dynamic>.from(jsonDecode(text) as Map);
     } catch (_) {
       _logged = false;
-      _log('GET', 'topo_lua.lua: not JSON (session over?)');
+      _log('GET', 'topo_lua.lua: ${_what(text)}');
       throw RouterException(RouterErrorKind.notAuthorized, tr('الجلسة انتهت أو حد تاني دخل على الراوتر.'));
     }
     _log('GET', 'topo_lua.lua SUCC');

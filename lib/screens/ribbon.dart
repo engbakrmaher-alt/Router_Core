@@ -163,9 +163,18 @@ class RibbonLogoPainter extends CustomPainter {
 
 class RibbonLogo extends StatelessWidget {
   final double size;
-  const RibbonLogo({super.key, this.size = 44});
+  /// On computers the full-colour router mark is shown on its own light tile.
+  final bool wide;
+  const RibbonLogo({super.key, this.size = 44, this.wide = false});
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) => wide
+      ? Container(
+          height: size * 0.9,
+          padding: EdgeInsets.symmetric(horizontal: size * 0.14, vertical: size * 0.06),
+          decoration: BoxDecoration(color: const Color(0xFFFFF7F5), borderRadius: BorderRadius.circular(size * 0.22)),
+          child: Image.asset('assets/images/logo_full.png', fit: BoxFit.contain, filterQuality: FilterQuality.high),
+        )
+      : Container(
         width: size * 0.8,
         height: size * 0.8,
         decoration: BoxDecoration(
@@ -215,7 +224,7 @@ class RibbonTopBar extends StatelessWidget {
               onPressed: () => Navigator.of(context).maybePop(),
               icon: const BackButtonIcon(),
             ),
-          const RibbonLogo(size: 48),
+          RibbonLogo(size: 48, wide: wide),
           const SizedBox(width: 8),
           Text('Router Core', style: const TextStyle(color: white, fontWeight: FontWeight.w800, fontSize: 21, letterSpacing: 0.4)),
           const SizedBox(width: 16),
