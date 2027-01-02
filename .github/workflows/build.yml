@@ -41,6 +41,14 @@ jobs:
         run: flutter analyze --no-fatal-infos --no-fatal-warnings || true
       - name: Run tests
         run: flutter test
+      - name: Screen pictures (for design checks, never stops the build)
+        run: flutter test test_screens/screens_test.dart || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screen-pictures
+          path: build/screens
+          if-no-files-found: ignore
       - name: Build APK
         run: flutter build apk --release --dart-define=APP_BUILD=${{ github.run_number }} --dart-define=APP_VERSION=${{ env.APP_VERSION }}
       - run: cp build/app/outputs/flutter-apk/app-release.apk RouterCore.apk
