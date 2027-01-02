@@ -87,4 +87,20 @@ void main() {
     expect(ZteAdapter.errorOf(xml), isNull);
     expect(ZteAdapter.tokenIn('var _sessionTmpToken = "\\x41\\x42";'), 'AB');
   });
+
+  test('topology reply gives online devices', () {
+    final l = ZteAdapter.parseTopology({
+      'slave': [],
+      'master': {'DeviceName': 'ZTE:F679L'},
+      'ad': {
+        'num': 2,
+        '1': {'HostName': 'TV', 'Essid': '', 'OnlineStatus': '1', 'MacAddr': '7c:64:6c:00:00:01', 'IpAddr': '192.168.1.4'},
+        '2': {'HostName': 'Phone', 'Essid': 'WE_X', 'OnlineStatus': '1', 'MacAddr': 'b6:66:74:00:00:02', 'IpAddr': '192.168.1.3'},
+        '3': {'HostName': 'Old', 'Essid': 'WE_X', 'OnlineStatus': '0', 'MacAddr': 'b6:66:74:00:00:03', 'IpAddr': '192.168.1.9'},
+      },
+    });
+    expect(l.length, 2);
+    expect(l.firstWhere((d) => d.hostname == 'TV').interface, 'lan');
+    expect(l.firstWhere((d) => d.hostname == 'Phone').interface, 'wlan');
+  });
 }

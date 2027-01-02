@@ -48,6 +48,21 @@ class ZteAdapter extends RouterAdapter {
   @override
   Set<Feature> get features => {Feature.devices, Feature.block, Feature.system, Feature.traffic, Feature.signal, Feature.lan, Feature.reboot};
 
+  // The router keeps one "open page" per session and only answers reads that
+  // belong to it, so calls must not overlap: each one opens its page first.
+  Future<void> _queue = Future.value();
+
+  Future<T> _one<T>(Future<T> Function() job) {
+    final next = _queue.then((_) => job());
+    _queue = next.then((_) {}, onError: (_) {});
+    return next;
+  }
+
+  Future<String> _read(String view, String tag, {String extra = ''}) async {
+    await _view(view);
+    return _data(tag, extra: extra);
+  }
+
   static void _log(String what, String detail) => ZltAdapter.logLine('ZTE $what  $detail');
 
   // ------------------------------------------------------------------ http
@@ -201,7 +216,9 @@ class ZteAdapter extends RouterAdapter {
   }
 
   @override
-  Future<void> login(String username, String password) async {
+  Future<void> login(String username, String password) => _one(() => _login(username, password));
+
+  Future<void> _login(String username, String password) async {
     _cookies.clear();
     final page = await _req('GET', '/');
     final pageToken = tokenIn(page) ?? '';
@@ -233,7 +250,7 @@ class ZteAdapter extends RouterAdapter {
     _token = t;
     _logged = true;
     try {
-      final x = await _data('devmgr_statusmgr_lua.lua');
+      final x = await _read('statusMgr', 'devmgr_statusmgr_lua.lua');
       final info = instances(x, 'OBJ_DEVINFO_ID').firstOrNull;
       if (info != null && (info['ModelName'] ?? '').isNotEmpty) _model = 'ZTE ${info['ModelName']}';
     } catch (_) {}
@@ -254,8 +271,8 @@ class ZteAdapter extends RouterAdapter {
   Map<String, String>? _optical;
 
   @override
-  Future<RouterStatus> status() async {
-    final x = await _data('optical_info_lua.lua');
+  Future<RouterStatus> status() => _one(() async {
+    final x = await _read('ponopticalinfo', 'optical_info_lua.lua');
     _optical = instances(x, 'OBJ_PON_OPTICALPARA_ID').firstOrNull;
     final reg = instances(x, 'OBJ_GPONREGSTATUS_ID').firstOrNull?['RegStatus'];
     return RouterStatus(
@@ -264,7 +281,7 @@ class ZteAdapter extends RouterAdapter {
       operatorName: 'WE',
       simReady: reg == '5',
     );
-  }
+  });
 
   /// Fiber receive power to 0..5 bars (-8 to -27 dBm is the working range).
   static int _level(double? rx) {
@@ -277,8 +294,8 @@ class ZteAdapter extends RouterAdapter {
   }
 
   @override
-  Future<SignalInfo> signal() async {
-    final o = _optical ?? instances(await _data('optical_info_lua.lua'), 'OBJ_PON_OPTICALPARA_ID').firstOrNull;
+  Future<SignalInfo> signal() => _one(() async {
+    final o = _optical ?? instances(await _read('ponopticalinfo', 'optical_info_lua.lua'), 'OBJ_PON_OPTICALPARA_ID').firstOrNull;
     final rx = double.tryParse(o?['RxPower'] ?? '');
     return SignalInfo(
       level: _level(rx),
@@ -286,31 +303,52 @@ class ZteAdapter extends RouterAdapter {
       networkType: 'GPON',
       routerTime: '',
     );
-  }
+  });
 
   @override
-  Future<List<ConnectedDevice>> devices() async {
-    final wlan = instances(await _data('wlan_homepage_lua.lua', extra: '&InstNum=5'), 'OBJ_ACCESSDEV_ID');
-    final lan = instances(await _data('accessdev_homepage_lua.lua', extra: '&InstNum=5'), 'OBJ_ACCESSDEV_ID');
+  Future<List<ConnectedDevice>> devices() => _one(() async {
+    await _view('mmTopology');
+    final text = await _req('GET', '/?_type=menuData&_tag=topo_lua.lua&_=${_ts()}');
+    Map<String, dynamic> j;
+    try {
+      j = Map<String, dynamic>.from(jsonDecode(text) as Map);
+    } catch (_) {
+      _logged = false;
+      _log('GET', 'topo_lua.lua: not JSON (session over?)');
+      throw RouterException(RouterErrorKind.notAuthorized, tr('الجلسة انتهت أو حد تاني دخل على الراوتر.'));
+    }
+    _log('GET', 'topo_lua.lua SUCC');
+    return parseTopology(j);
+  });
+
+  /// Devices from the topology reply (the "ad" list; LAN ones have no SSID).
+  static List<ConnectedDevice> parseTopology(Map<String, dynamic> j) {
     final out = <String, ConnectedDevice>{};
-    void add(Map<String, String> d, String iface) {
-      final mac = tryMac(d['MACAddress'] ?? '');
-      if (mac == null) return;
-      out[mac] = ConnectedDevice(mac: mac, ip: d['IPAddress'] ?? '', hostname: d['HostName'] ?? '', interface: iface);
+    void walk(Object? ad) {
+      if (ad is! Map) return;
+      for (final v in ad.values) {
+        if (v is! Map) continue;
+        if ('${v['OnlineStatus'] ?? '1'}' == '0') continue;
+        final mac = tryMac('${v['MacAddr'] ?? ''}');
+        if (mac == null) continue;
+        final ssid = '${v['Essid'] ?? ''}';
+        out[mac] = ConnectedDevice(mac: mac, ip: '${v['IpAddr'] ?? ''}', hostname: '${v['HostName'] ?? ''}', interface: ssid.isEmpty ? 'lan' : 'wlan');
+      }
     }
 
-    for (final d in wlan) {
-      add(d, 'wlan');
-    }
-    for (final d in lan) {
-      add(d, 'lan');
+    walk(j['ad']);
+    final slaves = j['slave'];
+    if (slaves is List) {
+      for (final sl in slaves) {
+        if (sl is Map) walk(sl['ad']);
+      }
     }
     return out.values.toList();
   }
 
   @override
-  Future<SystemInfo> systemInfo() async {
-    final x = await _data('devmgr_statusmgr_lua.lua');
+  Future<SystemInfo> systemInfo() => _one(() async {
+    final x = await _read('statusMgr', 'devmgr_statusmgr_lua.lua');
     final info = instances(x, 'OBJ_DEVINFO_ID').firstOrNull ?? {};
     final cpu = instances(x, 'OBJ_CPUMEMUSAGE_ID').firstOrNull ?? {};
     final up = int.tryParse(instances(x, 'OBJ_POWERONTIME_ID').firstOrNull?['PowerOnTime'] ?? '');
@@ -329,11 +367,11 @@ class ZteAdapter extends RouterAdapter {
       memFreeKb: mem == null ? null : 100 - mem,
       temperatureC: temp,
     );
-  }
+  });
 
   @override
-  Future<WanTraffic> traffic() async {
-    final x = await _data('wan_internetstatus_lua.lua', extra: '&TypeUplink=2&pageType=1');
+  Future<WanTraffic> traffic() => _one(() async {
+    final x = await _read('ethWanStatus', 'wan_internetstatus_lua.lua', extra: '&TypeUplink=2&pageType=1');
     final wans = instances(x, 'ID_WAN_COMFIG');
     final w = wans.where((e) => e['IsDefGW'] == '1').firstOrNull ?? wans.where((e) => e['RxBytes'] != null).firstOrNull ?? {};
     return WanTraffic(
@@ -342,10 +380,10 @@ class ZteAdapter extends RouterAdapter {
       uptimeSeconds: int.tryParse(w['UpTime'] ?? '') ?? 0,
       wanIp: w['IPAddress'] ?? '',
     );
-  }
+  });
 
   @override
-  Future<LanConfig> lanConfig() async {
+  Future<LanConfig> lanConfig() => _one(() async {
     await _view('lanMgrIpv4');
     final x = await _data('Localnet_LanMgrIpv4_DHCPBasicCfg_lua.lua');
     final c = instances(x, 'OBJ_Br0AndDhcpsHosCfg_ID', token: _token).firstOrNull ?? {};
@@ -359,7 +397,7 @@ class ZteAdapter extends RouterAdapter {
       end: c['MaxAddress'] ?? '',
       leaseHours: ((int.tryParse(c['LeaseTime'] ?? '') ?? 0) / 3600).round(),
     );
-  }
+  });
 
   // ------------------------------------------------------------------ blocking
 
@@ -371,7 +409,7 @@ class ZteAdapter extends RouterAdapter {
   }
 
   @override
-  Future<Set<String>> blockedMacs() async {
+  Future<Set<String>> blockedMacs() => _one(() async {
     await _view('filterCriteria');
     final g = instances(await _data('firewall_filterglobal_lua.lua'), 'OBJ_FWBASE_ID').firstOrNull ?? {};
     if (g['MacFilterEnable'] != '1' || g['MacFilterTarget'] != 'Discard') return {};
@@ -380,7 +418,7 @@ class ZteAdapter extends RouterAdapter {
       for (final r in rules)
         if (tryMac(r['SrcMacAddr'] ?? '') != null && (r['Type'] ?? 'Route').contains('Route')) tryMac(r['SrcMacAddr']!)!
     };
-  }
+  });
 
   /// Turns the MAC filter on in black-list mode (or off when no rules are left).
   Future<void> _global({required bool on}) async {
@@ -421,7 +459,7 @@ class ZteAdapter extends RouterAdapter {
   }
 
   @override
-  Future<void> block(String mac) async {
+  Future<void> block(String mac) => _one(() async {
     final m = normalizeMac(mac);
     final rules = await _macRules();
     if (!rules.any((r) => tryMac(r['SrcMacAddr'] ?? '') == m)) {
@@ -429,10 +467,10 @@ class ZteAdapter extends RouterAdapter {
     }
     await _view('filterCriteria');
     await _global(on: true);
-  }
+  });
 
   @override
-  Future<void> unblock(String mac) async {
+  Future<void> unblock(String mac) => _one(() async {
     final m = normalizeMac(mac);
     final rules = await _macRules();
     for (final r in rules.where((r) => tryMac(r['SrcMacAddr'] ?? '') == m)) {
@@ -442,12 +480,12 @@ class ZteAdapter extends RouterAdapter {
     }
     final left = await _macRules();
     if (left.isEmpty) await _global(on: false);
-  }
+  });
 
   @override
-  Future<void> reboot() async {
+  Future<void> reboot() => _one(() async {
     await _view('rebootAndReset');
     await _post('devmgr_restartmgr_lua.lua', [('IF_ACTION', 'Restart'), ('Btn_restart', '')]);
     _logged = false;
-  }
+  });
 }
